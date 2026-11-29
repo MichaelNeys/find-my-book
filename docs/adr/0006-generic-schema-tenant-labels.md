@@ -12,7 +12,7 @@ The assignment asks for a solution that works not only for a library but also fo
 - The schema uses generic names: `item` (not `book`), `rack` (not `bookshelf`), `level`, `node`, `edge`. Enum values are English as well (`corridor`, `stairs`, `head_rack`, …).
 - `item.type` and `item.meta` (JSON) carry domain-specific fields (author, ISBN, item number).
 - Each tenant picks the labels the UI shows ("rack", "shelving unit", "display case").
-- Multi-tenant from the start: `tenant`, with one SQLite file per tenant.
+- Multi-tenant from the start: `tenant`, with one SQLite file per tenant. *(Replaced by [ADR 0007](0007-one-database-for-all-tenants.md): one database for all tenants.)*
 - To demonstrate genericity: a second demo environment (a large warehouse with generated data) and optionally an IMDF export.
 
 ## Consequences

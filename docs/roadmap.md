@@ -15,7 +15,7 @@ Build the router on test data first, then the editor: that shows early whether t
 
 ### Phase 1: Data model and test building
 
-- [ ] Schema and migrations
+- [x] Schema and migrations
 - [ ] Small hand-made test building as a fixture (`fixtures/test-building.json`): 3 floors, a 3.5 mezzanine, stairs and an elevator
 - [ ] `seed` binary that loads a fixture into the database
 
@@ -86,6 +86,10 @@ Build the router on test data first, then the editor: that shows early whether t
 
 - [ ] **Authentication.** Own user management with sessions, or an external identity provider? To decide before phase 7.
 - [ ] **Demo hosting.** Where does the demo run for the defence (own server, university infrastructure, cloud)?
+- [ ] **Admissible heuristic across floors.** The height term $|z_n - z_g| \cdot c_{z,min}$ in [routing](routing.md#heuristic-across-floors) can overestimate: a ramp between floors gains height for the price of its length alone, and a stairs edge also covers planar distance. A\* would then no longer always find the fastest route. Define $c_{z,min}$ so it never overestimates (for example 0 when a building has ramps). Also decide whether `length_m` of a cross-level ramp includes the height difference. To decide in phase 2, before the router is written.
+- [ ] **Elevator, stairs and door costs.** Is `wait_time_s` (and the profile's `elevator_penalty_s`) paid once per ride or on every elevator edge between stops? Does "per level" count edges or the ordinal difference (3 → 3.5)? And [routing](routing.md#cost-function) promises a door penalty that is higher for a manual door in the wheelchair profile, but `route_profile` has no column for it yet (for example `door_penalty_s` and `manual_door_penalty_s`). To decide in phase 2, together with the heuristic.
+- [ ] **Delta sync of the catalogue.** [Architecture](architecture.md#offline-operation) syncs a large catalogue with deltas via `updated_at`, but only `placement` has that column so far. Changes to `item` and deleted rows (including placements removed with their rack) never reach a client, and one-second resolution can miss changes in the same second. Options: `updated_at` on `item` too, a table of deleted rows (tombstones) or soft deletes, and `>=` with deduplication or a finer time. To decide in phase 4, before the PWA syncs.
+- [ ] **Published version of a plan.** Geometry and graph live in one set of tables, and `plan_revision` only holds metadata, so an edit is visible to visitors at once, while [ADR 0004](adr/0004-offline-snapshot.md) says the server routes on the published version only. Options: store the published snapshot as JSON in `plan_revision`, or give the plan tables a revision key. Needs an ADR before phase 3 serves the snapshot.
 
 ## Risks
 

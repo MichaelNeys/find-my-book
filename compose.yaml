@@ -13,10 +13,13 @@ x-rust: &rust
 services:
   backend:
     <<: *rust
+    container_name: fmx-backend
     command: cargo watch --why -w crates -w Cargo.toml -x "run --bin server"
     environment:
       PORT: 8080
-      RUST_LOG: info,fmx_server=debug
+      # Created on first start; the server runs the migrations itself.
+      DATABASE_URL: sqlite:data/fmx.sqlite
+      RUST_LOG: info,server=debug
     volumes:
       - .:/app
       # Each Rust service has its own registry: Cargo's download lock does not
@@ -28,6 +31,7 @@ services:
 
   wasm:
     <<: *rust
+    container_name: fmx-wasm-watcher
     # Rebuilds frontend/src/lib/wasm whenever the router or its dependencies change.
     command: >
       cargo watch -w crates/wasm -w crates/routing -w crates/core
@@ -39,6 +43,7 @@ services:
       - wasm-pack-cache:/home/dev/.cache
 
   frontend:
+    container_name: fmx-frontend
     build:
       context: ./docker
       dockerfile: node.Dockerfile

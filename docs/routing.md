@@ -33,10 +33,10 @@ Cost in **seconds**, not metres, so walking, stairs and elevators are comparable
 
 | Edge | Cost |
 | --- | --- |
-| corridor, step, ramp | `length_m / walking_speed × cost_factor` |
+| corridor, step, ramp | `length_m / walking_speed_m_s × cost_factor`, with the walking speed of the route profile |
 | door | length + a fixed penalty of a few seconds (higher for a manual door in the wheelchair profile) |
-| stairs | fixed time per floor (configurable per connector) |
-| elevator | waiting time + travel time per floor (configurable per connector) |
+| stairs | `level_time_s` per floor (set per connector) |
+| elevator | `wait_time_s` + `level_time_s` per floor (set per connector) + the profile's `elevator_penalty_s` |
 
 ## Heuristic across floors
 
@@ -47,7 +47,7 @@ h(n) = \min_{g \in G} \left( \frac{d_{xy}(n, g)}{v_{max}} + |z_n - z_g| \cdot c_
 $$
 
 - $d_{xy}$: straight-line distance in the plane;
-- $v_{max}$: the highest walking speed;
+- $v_{max}$: the walking speed of the profile; because `cost_factor >= 1`, no edge is faster than that;
 - $c_{z,min}$: the cheapest vertical cost per metre of height difference (stairs or elevator);
 - $G$: the set of goal nodes.
 
@@ -86,6 +86,8 @@ Works without the graph, straight from the location hierarchy: *Building B › F
 ## Validation on publish
 
 Check per profile that every rack is reachable via at least one access point from every QR node. For a connected graph without one-way edges, a single Dijkstra from one entrance suffices; with `one_way` edges a search on the reversed graph is also needed. The editor shows unreachable racks in red.
+
+Publish also checks the rules that span several rows and that the schema cannot enforce ([data model](data-model.md#constraints-in-the-schema)): the aisle and access points of a rack are on its level, both nodes of an edge are in one building, vertical edges connect different levels and other edges one level, a `stairs` or `elevator` edge connects two stops of one connector of the same kind, connector nodes are in their connector's building, access points are `access_point` nodes, QR codes point to nodes in their own building, and the edges of a closure are on its level. A plan that breaks one of them cannot be published.
 
 ## Crate interface (sketch)
 

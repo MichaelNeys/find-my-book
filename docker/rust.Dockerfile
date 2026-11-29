@@ -5,6 +5,7 @@ FROM rust:1.100-trixie
 RUN rustup component add rustfmt clippy \
  && rustup target add wasm32-unknown-unknown \
  && cargo install --locked cargo-watch wasm-pack \
+ && cargo install --locked sqlx-cli --version '^0.9' --no-default-features --features rustls,sqlite \
  && rm -rf /usr/local/cargo/registry
 
 # Run as the host user, so files written into the bind mount (e.g. the wasm
