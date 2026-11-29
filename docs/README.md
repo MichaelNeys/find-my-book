@@ -1,6 +1,6 @@
 # Documentation
 
-This is the design and implementation plan of Find My Book, split by topic. If you are new to the project, read in this order:
+This is the design and implementation plan of Find My X, split by topic. If you are new to the project, read in this order:
 
 1. [Assignment](assignment.md): what is asked and where each requirement ends up in the design.
 2. [Architecture](architecture.md): the big picture, the components and the technology choices.

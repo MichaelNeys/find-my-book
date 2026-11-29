@@ -98,15 +98,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "fmb-core"
+name = "fmx-core"
 version = "0.1.0"
 
 [[package]]
-name = "fmb-routing"
+name = "fmx-routing"
 version = "0.1.0"
 
 [[package]]
-name = "fmb-server"
+name = "fmx-server"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -118,7 +118,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "fmb-wasm"
+name = "fmx-wasm"
 version = "0.1.0"
 dependencies = [
  "wasm-bindgen",

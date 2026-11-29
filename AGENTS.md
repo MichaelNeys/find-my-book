@@ -4,9 +4,9 @@ Instructions for every AI coding agent (Claude Code, Codex, Copilot, Cursor, Gem
 
 ## Project
 
-Find My Book is an individual bachelor project (UHasselt) by Michael Neys: an indoor-navigation web platform with a library as the demo. See the [README](README.md) for the overview and [`docs/`](docs/) for the design.
+Find My X is an individual bachelor project (UHasselt) by Michael Neys: an indoor-navigation web platform with a library as the demo. See the [README](README.md) for the overview and [`docs/`](docs/) for the design.
 
-- **Rust workspace** in [`crates/`](crates/): `fmb-core` (domain types), `fmb-routing` (A\*, no I/O), `fmb-server` (Axum, `sqlx`, SQLite) and `fmb-wasm` (router for the PWA).
+- **Rust workspace** in [`crates/`](crates/): `fmx-core` (domain types), `fmx-routing` (A\*, no I/O), `fmx-server` (Axum, `sqlx`, SQLite) and `fmx-wasm` (router for the PWA).
 - **Frontend** in [`frontend/`](frontend/): SvelteKit, Svelte 5, TypeScript, Tailwind CSS, Paraglide for UI text.
 - The current phase is in the [roadmap](docs/roadmap.md). Do not build things from later phases unless asked.
 
@@ -16,7 +16,7 @@ All work in this repository MUST follow the project conventions in [`docs/conven
 
 - The backend is **Rust**, the frontend **TypeScript + Svelte**. Do not add other languages.
 - Use the names from the [glossary](docs/glossary.md) and the [data model](docs/data-model.md). Code uses generic names (`item`, `rack`, `level`); "book" only appears in UI messages.
-- `fmb-core` and `fmb-routing` MUST stay free of database, network, file-system and async code (they compile to WebAssembly).
+- `fmx-core` and `fmx-routing` MUST stay free of database, network, file-system and async code (they compile to WebAssembly).
 - A material design change gets an [ADR](docs/adr/), and the affected documents in `docs/` are updated with it.
 
 When this file and `docs/conventions.md` disagree, `docs/conventions.md` wins.

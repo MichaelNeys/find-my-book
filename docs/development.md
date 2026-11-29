@@ -34,7 +34,7 @@ The containers run as a non-root user, so files they write into the bind mount (
 
 ## Crate names
 
-The workspace packages are `fmb-core`, `fmb-routing`, `fmb-server` and `fmb-wasm` (in `crates/`). In code, `fmb-core` is imported as `core_types`, because `core` is the name of Rust's built-in library. Dependencies between the crates are added as code needs them; the allowed direction is `routing -> core`, `server -> core, routing`, `wasm -> core, routing`.
+The workspace packages are `fmx-core`, `fmx-routing`, `fmx-server` and `fmx-wasm` (in `crates/`). In code, `fmx-core` is imported as `core_types`, because `core` is the name of Rust's built-in library. Dependencies between the crates are added as code needs them; the allowed direction is `routing -> core`, `server -> core, routing`, `wasm -> core, routing`.
 
 ## Common commands
 

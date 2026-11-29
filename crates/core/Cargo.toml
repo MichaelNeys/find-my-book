@@ -1,5 +1,5 @@
 [package]
-name = "fmb-core"
+name = "fmx-core"
 description = "Domain types shared by the server, the router and the PWA"
 version.workspace = true
 edition.workspace = true

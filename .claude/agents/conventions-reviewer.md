@@ -35,7 +35,7 @@ Go through every item for every changed file.
 - **Structs and traits (§7):** a type per data-model table or glossary concept that the code uses, private fields when the type has rules, traits at replaceable boundaries, static dispatch by default, thin Axum handlers.
 - **Errors (§8):** `thiserror` in libraries, `anyhow` only at the top of binaries, server errors mapped to status codes without leaking internals, `JsError` in `wasm`, no `unwrap()` outside tests, `expect` only with a reason, no unchecked indexing on outside data, no `todo!` reachable from `main`, lowercase error messages without a period.
 - **Logging (§9):** `tracing` in the server and binaries, no logging in `core`/`routing`, no `println!` for diagnostics, no secrets or personal data.
-- **Imports (§10):** group order, `core_types` for `fmb-core`, no glob imports except `use super::*` in tests and preludes, crate dependencies only in the allowed direction.
+- **Imports (§10):** group order, `core_types` for `fmx-core`, no glob imports except `use super::*` in tests and preludes, crate dependencies only in the allowed direction.
 - **Tests (§11):** every new behaviour has a test, a router bug has a failing test first, Arrange-Act-Assert with blank lines, one behaviour per test, a contract on every test, no use of `data/` or the network, router tests on fixtures.
 - **Files (§12):** one main type per file, named after the file; generated files not committed; `.sqlx/` updated when queries or migrations change.
 
