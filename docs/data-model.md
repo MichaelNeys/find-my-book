@@ -103,7 +103,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 
 ## Time
 
-- **Stored in UTC.** Every point in time (`valid_from`, `valid_to`, `published_at`, `printed_at`) is UTC text in ISO 8601, for example `2026-11-29T14:00:00Z`. SQLite has no date type, but this format sorts and compares correctly as text, it is readable in a database browser, and `datetime('now')` and `strftime()` in SQLite also work in UTC.
+- **Stored in UTC.** Every point in time (`valid_from`, `valid_to`, `published_at`, `printed_at`, `retired_at`, `updated_at`) is UTC text in ISO 8601, for example `2026-11-29T14:00:00Z`. SQLite has no date type, but this format sorts and compares correctly as text, it is readable in a database browser, and `datetime('now')` and `strftime()` in SQLite also work in UTC. The schema checks every value by letting SQLite parse it and write it back in that exact format: only a real date and time in UTC, to the second, is the same afterwards. So `2026-02-31` (which SQLite would shift to 3 March) and `29:59` are rejected, and text comparison of times is always correct.
 - **Each building has a timezone.** `building.timezone` is an IANA name (`Europe/Brussels`), never a fixed offset, because of daylight saving time. An administrator enters local time ("exhibition until 31 December, 18:00"), which is converted to UTC once; the UI converts back for display.
 - **The router only compares.** It checks time windows against the moment it is given, in UTC, and never needs the timezone or the clock.
 
@@ -120,7 +120,7 @@ The schema itself rejects data that would make a route wrong, so neither the edi
 | A door edge says what kind of door it is | `door_type` is set exactly on `door` edges |
 | Stairs and elevators have a cost per level; only elevators have a wait | `level_time_s` and `wait_time_s` checked against `vertical_connector.kind` |
 | A time window ends after it starts | `valid_to > valid_from` |
-| Times are UTC | Checked against the pattern `YYYY-MM-DDTHH:MM:SSZ` |
+| Times are real UTC times | The value must equal SQLite's canonical form of itself, `strftime('%Y-%m-%dT%H:%M:%SZ', value)`; an impossible date or time (`2026-02-31`, `29:59`) or another format (an offset, fractions, no `Z`) is rejected |
 | An aisle letter, a profile name, an external ID and a plan version are unique where they are looked up | `UNIQUE(level_id, code)` on `aisle`, `UNIQUE(tenant_id, name)` on `route_profile`, `UNIQUE(tenant_id, external_id)` on `item`, `UNIQUE(building_id, version)` on `plan_revision` |
 | A rack has each access point once | `UNIQUE(rack_id, node_id)` on `rack_access` |
 | An edge connects two different nodes | `from_node <> to_node` |

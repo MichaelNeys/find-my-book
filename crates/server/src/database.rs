@@ -817,6 +817,77 @@ mod tests {
         assert!(is_constraint_violation(&result));
     }
 
+    /// Adds a closure on a level that starts at the given time and ends in 2099.
+    ///
+    /// # Arguments
+    ///
+    /// * `pool` - The database.
+    /// * `level_id` - The level of the closure.
+    /// * `valid_from` - The start time, as it would be sent to the database.
+    ///
+    /// # Errors
+    ///
+    /// * [`sqlx::Error::Database`] if the schema rejects the start time.
+    async fn insert_closure_from(
+        pool: &SqlitePool,
+        level_id: i64,
+        valid_from: &str,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "INSERT INTO closure (level_id, reason, valid_from, valid_to) \
+             VALUES (?, 'works', ?, '2099-12-31T23:59:59Z')",
+        )
+        .bind(level_id)
+        .bind(valid_from)
+        .execute(pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Checks that a date that does not exist is rejected, not shifted to March.
+    #[tokio::test]
+    async fn closure_rejects_impossible_date() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+
+        let result = insert_closure_from(&pool, level_id, "2026-02-31T12:00:00Z").await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that a time of day that does not exist is rejected.
+    #[tokio::test]
+    async fn closure_rejects_impossible_time() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+
+        let result = insert_closure_from(&pool, level_id, "2026-11-29T29:59:59Z").await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that a time with an offset is rejected; only UTC with `Z` is stored.
+    #[tokio::test]
+    async fn closure_rejects_time_with_offset() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+
+        let result = insert_closure_from(&pool, level_id, "2026-11-29T14:00:00+01:00").await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that 29 February is accepted in a leap year.
+    #[tokio::test]
+    async fn closure_accepts_leap_day() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+
+        let result = insert_closure_from(&pool, level_id, "2028-02-29T09:00:00Z").await;
+
+        assert!(result.is_ok());
+    }
+
     /// Checks that a closure cannot end before it starts.
     #[tokio::test]
     async fn closure_rejects_end_before_start() {

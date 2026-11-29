@@ -3,8 +3,13 @@
 -- Conventions used throughout:
 -- * Every table is STRICT, so SQLite rejects values of the wrong type.
 -- * Booleans are INTEGER 0/1, checked with IN (0, 1).
--- * Points in time are UTC text in ISO 8601 (2026-11-29T14:00:00Z), checked
---   with GLOB, so they compare and sort correctly as text.
+-- * Points in time are UTC text in ISO 8601 (2026-11-29T14:00:00Z), so they
+--   compare and sort correctly as text. Each is checked with
+--   `x IS strftime('%Y-%m-%dT%H:%M:%SZ', x)`: SQLite parses the value and
+--   writes it back in canonical form, so an impossible date or time
+--   (2026-02-31, 29:59) or another format (offset, fraction, no Z) differs
+--   from it and is rejected. `IS` instead of `=` matters: for a value SQLite
+--   cannot parse, strftime returns NULL, and `= NULL` would let it through.
 -- * JSON columns are TEXT, checked with json_valid().
 -- * Enum columns are TEXT limited to their snake_case values.
 -- * Lengths are in metres, times in seconds, angles in degrees, slopes in %.
@@ -88,8 +93,8 @@ CREATE TABLE rack (
     width_m REAL NOT NULL CHECK (width_m > 0),
     depth_m REAL NOT NULL CHECK (depth_m > 0),
     rotation_deg REAL NOT NULL DEFAULT 0 CHECK (rotation_deg >= 0 AND rotation_deg < 360),
-    valid_from TEXT CHECK (valid_from GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
-    valid_to TEXT CHECK (valid_to GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    valid_from TEXT CHECK (valid_from IS strftime('%Y-%m-%dT%H:%M:%SZ', valid_from)),
+    valid_to TEXT CHECK (valid_to IS strftime('%Y-%m-%dT%H:%M:%SZ', valid_to)),
     UNIQUE (level_id, code),
     CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from)
 ) STRICT;
@@ -182,9 +187,9 @@ CREATE TABLE qr_code (
     building_id INTEGER NOT NULL REFERENCES building (id) ON DELETE CASCADE,
     -- NULL for a printed sticker that is not assigned yet, and for a retired code.
     node_id INTEGER REFERENCES node (id) ON DELETE SET NULL,
-    printed_at TEXT CHECK (printed_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    printed_at TEXT CHECK (printed_at IS strftime('%Y-%m-%dT%H:%M:%SZ', printed_at)),
     -- When the code went out of use; the PWA then says the code is no longer valid.
-    retired_at TEXT CHECK (retired_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    retired_at TEXT CHECK (retired_at IS strftime('%Y-%m-%dT%H:%M:%SZ', retired_at)),
     -- A retired code points to no node.
     CHECK (retired_at IS NULL OR node_id IS NULL)
 ) STRICT;
@@ -241,11 +246,11 @@ CREATE TABLE placement (
     copies INTEGER NOT NULL DEFAULT 1 CHECK (copies >= 1),
     -- With a time window, a temporary placement that overrides the permanent
     -- one while it lasts.
-    valid_from TEXT CHECK (valid_from GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
-    valid_to TEXT CHECK (valid_to GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    valid_from TEXT CHECK (valid_from IS strftime('%Y-%m-%dT%H:%M:%SZ', valid_from)),
+    valid_to TEXT CHECK (valid_to IS strftime('%Y-%m-%dT%H:%M:%SZ', valid_to)),
     -- Last change, so clients can fetch only what changed (changes-and-scaling.md).
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-        CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+        CHECK (updated_at IS strftime('%Y-%m-%dT%H:%M:%SZ', updated_at)),
     CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from)
 ) STRICT;
 
@@ -286,8 +291,8 @@ CREATE TABLE closure (
     -- An exhibition area; NULL when the closure only lists edges.
     polygon TEXT CHECK (json_valid(polygon)),
     reason TEXT NOT NULL CHECK (reason <> ''),
-    valid_from TEXT NOT NULL CHECK (valid_from GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
-    valid_to TEXT NOT NULL CHECK (valid_to GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    valid_from TEXT NOT NULL CHECK (valid_from IS strftime('%Y-%m-%dT%H:%M:%SZ', valid_from)),
+    valid_to TEXT NOT NULL CHECK (valid_to IS strftime('%Y-%m-%dT%H:%M:%SZ', valid_to)),
     CHECK (valid_to > valid_from)
 ) STRICT;
 
@@ -309,7 +314,7 @@ CREATE TABLE plan_revision (
     version INTEGER NOT NULL CHECK (version >= 1),
     status TEXT NOT NULL CHECK (status IN ('draft', 'published')),
     author TEXT NOT NULL CHECK (author <> ''),
-    published_at TEXT CHECK (published_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    published_at TEXT CHECK (published_at IS strftime('%Y-%m-%dT%H:%M:%SZ', published_at)),
     UNIQUE (building_id, version),
     CHECK ((status = 'published') = (published_at IS NOT NULL))
 ) STRICT;
