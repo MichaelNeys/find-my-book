@@ -10,6 +10,7 @@ Each ADR records one decision: the context, the decision, the alternatives consi
 | [0004](0004-offline-snapshot.md) | Offline via a versioned snapshot, with draft/publish | Accepted |
 | [0005](0005-svg-floor-plan.md) | Floor plan and editor in SVG | Accepted |
 | [0006](0006-generic-schema-tenant-labels.md) | Generic schema, library terms only in the UI | Accepted |
+| [0007](0007-one-database-for-all-tenants.md) | One database for all tenants | Accepted |
 
 ## Template
 

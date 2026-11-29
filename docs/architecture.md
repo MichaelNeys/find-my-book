@@ -21,7 +21,7 @@ flowchart LR
     subgraph Server["Server (Rust, Axum)"]
         API[HTTP API]
         R[routing crate<br/>graph in memory]
-        DB[(SQLite<br/>one file per tenant)]
+        DB[(SQLite<br/>one database, scoped per tenant)]
         API --> R
         API --> DB
         R -. reloads on publish .-> DB
@@ -129,7 +129,7 @@ Browser storage can be evicted when space runs low or after long inactivity. The
 ## Multi-tenancy
 
 - Every organisation is a `tenant` and only sees its own buildings.
-- One SQLite file per tenant: simple isolation, per-customer backups and no shared write lock between customers.
+- One SQLite database for all tenants; every row belongs to a tenant, directly (`tenant_id`) or through its building ([ADR 0007](adr/0007-one-database-for-all-tenants.md)).
 - Roles per tenant (phase 7): for example administrator (publishes floor plans), staff (books and closures) and viewer.
 - Labels per tenant: the UI shows "rack", "shelving unit" or "display case" depending on the organisation; the schema stays `rack`.
 - Language: the UI is in English. All UI text, including route directions, goes through message keys from the start (no hard-coded strings), so per-tenant labels are just overrides of those keys and adding a second language later is a matter of adding a translation file.
@@ -137,5 +137,5 @@ Browser storage can be evicted when space runs low or after long inactivity. The
 ## Security considerations
 
 - Visitor endpoints (snapshot, search, route) are public per building; admin endpoints require authentication and a role within the tenant.
-- Every query is scoped to a tenant; with one file per tenant, that follows from the connection itself.
+- Every query is scoped to a tenant. With one shared database this is not automatic: every query MUST filter on the tenant, and tests check that one tenant never sees another's data.
 - QR codes contain only a non-guessable code, never internal IDs. A code is never reused.

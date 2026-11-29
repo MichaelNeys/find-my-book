@@ -15,9 +15,9 @@ Development happens entirely in **Docker containers**. The host only needs Git, 
 | `wasm` | [`docker/rust.Dockerfile`](../docker/rust.Dockerfile) (`rust`) | Rebuilds `crates/wasm` with `wasm-pack` into `frontend/src/lib/wasm` when `wasm`, `routing` or `core` changes | — |
 | `frontend` | [`docker/node.Dockerfile`](../docker/node.Dockerfile) (`node`) | SvelteKit dev server (Vite) with hot reload; proxies `/api` to `backend` | 5173 |
 
-`backend` and `wasm` share one image (Rust with `rustfmt`, `clippy`, the `wasm32-unknown-unknown` target, `cargo-watch` and `wasm-pack`). The images contain only tools; the source code is bind-mounted.
+`backend` and `wasm` share one image (Rust with `rustfmt`, `clippy`, the `wasm32-unknown-unknown` target, `cargo-watch`, `wasm-pack` and `sqlx-cli`). The images contain only tools; the source code is bind-mounted.
 
-SQLite needs no service of its own: the database files will live in `data/` (phase 1), used by the backend.
+SQLite needs no service of its own. The backend opens one database for all tenants, `data/fmx.sqlite` ([ADR 0007](adr/0007-one-database-for-all-tenants.md)), and creates it on first start.
 
 The first `docker compose up --build` takes a few minutes: the Rust image compiles `cargo-watch` and `wasm-pack`, and the backend compiles all dependencies. After that, the caches in the named volumes make restarts fast.
 
@@ -31,6 +31,25 @@ The first `docker compose up --build` takes a few minutes: the Rust image compil
 
 The containers run as a non-root user, so files they write into the bind mount (such as the generated wasm package) belong to you. The Rust image creates that user with UID/GID 1000 by default; if your host user has a different ID, build with `UID=$(id -u) GID=$(id -g) docker compose build`. The Node image uses its built-in `node` user (UID 1000).
 - `data/` for the SQLite files; listed in `.gitignore`.
+
+### Environment variables
+
+| Variable | Used by | Default | Meaning |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | server, `seed`, `sqlx-cli`, `sqlx` compile-time checks | `sqlite:data/fmx.sqlite` | The SQLite database |
+| `PORT` | server | `8080` | Port the API listens on |
+| `RUST_LOG` | server | `info` | Log filter, e.g. `info,server=debug` |
+| `SQLX_OFFLINE` | CI | — | `true`: check queries against `.sqlx/` instead of a database |
+| `API_URL` | frontend dev server | `http://localhost:8080` | Where Vite proxies `/api` to |
+
+Our own settings get the `FMX_` prefix ([conventions](conventions.md#33-names-outside-the-code)); there are none yet.
+
+## Database and migrations
+
+- The migrations live in [`crates/server/migrations/`](../crates/server/migrations/) and are compiled into the binary with `sqlx::migrate!`. **The server runs the missing ones on every start**, so a fresh checkout or an emptied `data/` needs no extra step. `seed` will do the same.
+- Migrations are **forward-only**: a mistake is fixed with a new migration, or during development by deleting `data/fmx.sqlite`.
+- Never change a migration that is already on `main`. `sqlx` stores a checksum of every migration it ran and refuses to start when one has changed.
+- Points in time are stored as UTC text in ISO 8601; see [data model: time](data-model.md#time).
 
 ## Crate names
 
@@ -53,8 +72,14 @@ docker compose run --rm backend cargo fmt --all
 # build the WebAssembly package once (the `wasm` service does this on every change)
 docker compose run --rm wasm wasm-pack build crates/wasm --target web --out-dir ../../frontend/src/lib/wasm
 
-# from phase 1 on: run database migrations
-docker compose run --rm backend sqlx migrate run
+# add a new migration (the server runs it on the next start)
+docker compose run --rm backend sqlx migrate add --source crates/server/migrations <description>
+
+# refresh the query cache for CI after changing a query or migration
+docker compose run --rm backend cargo sqlx prepare --workspace
+
+# start with an empty database
+rm data/fmx.sqlite*
 
 # load a test building into the database
 docker compose run --rm backend cargo run --bin seed -- fixtures/test-building.json

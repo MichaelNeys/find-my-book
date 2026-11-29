@@ -249,7 +249,7 @@ Error types end in `Error` (`SnapshotError`, `ApiError`); their variants do not 
 | Enum values in SQL/JSON    | `snake_case`                       | `"head_rack"`, `"display_case"`             |
 | API path                   | `/api/` + lowercase; resources are plural nouns, a computed result is a singular noun after its resource | `/api/buildings/{id}/snapshot`, `/api/buildings/{id}/route` |
 | PWA route                  | lowercase, short (not under `/api/`) | `/q/{code}`                               |
-| Environment variable       | `UPPER_SNAKE_CASE`, `FMX_` prefix for our own settings; standard names stay as they are | `FMX_DATA_DIR`, `PORT`, `RUST_LOG`, `DATABASE_URL` |
+| Environment variable       | `UPPER_SNAKE_CASE`, `FMX_` prefix for our own settings; standard names stay as they are | `FMX_<SETTING>` (none yet), `PORT`, `RUST_LOG`, `DATABASE_URL` |
 | Git branch                 | see [14.1](#141-branches)          | `feature/phase-2-route-profiles`            |
 
 ---
@@ -328,7 +328,7 @@ Order inside an `impl` block: constructors (`new`, `with_*`, `from_*`), getters,
 - Use the **newtype pattern** for IDs and other values of the same primitive type that are easy to mix up (`struct NodeId(i64)`, `struct LevelId(i64)`), so a rack ID can never be passed where a node ID is expected.
 - Floor ordinals are decimal (`3.5` for a mezzanine); never compare them with `==` on a raw `f64`. Wrap them in a type with a defined ordering and equality.
 - Use `std::path::Path`/`PathBuf` for paths, never `&str`/`String`.
-- Points in time are stored and exchanged in UTC; they are converted to local time only in the UI. Durations use `std::time::Duration`, or a name with a unit (`cost_s`) for routing costs.
+- Points in time are stored and exchanged in UTC, as ISO 8601 text (`2026-11-29T14:00:00Z`); they are converted to local time, with the building's timezone, only in the UI ([data model](data-model.md#time)). Durations use `std::time::Duration`, or a name with a unit (`cost_s`) for routing costs.
 - **`core` and `routing` never read the clock.** The caller passes the moment as an argument (`at: Timestamp`, as in `RouteRequest`). This keeps them testable, and `std::time::SystemTime::now()` panics on `wasm32-unknown-unknown`.
 - `unsafe` is not allowed, unless it is unavoidable, documented with `# Safety` and a `// SAFETY:` comment at the `unsafe` block, and the reason is recorded in the pull request.
 

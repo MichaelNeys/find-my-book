@@ -45,15 +45,15 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | Table | Key fields | Purpose |
 | --- | --- | --- |
 | `tenant` | id, name, settings | Each organisation sees only its own buildings |
-| `building` | id, tenant_id, name, plan_version | Unit of publishing and of the offline snapshot |
+| `building` | id, tenant_id, name, timezone, plan_version | Unit of publishing and of the offline snapshot; `timezone` is an IANA name such as `Europe/Brussels` |
 | `level` | id, building_id, ordinal (decimal), name, elevation_m, outline (JSON) | Floor; `UNIQUE(building_id, ordinal)` |
 
 ### Geometry
 
 | Table | Key fields | Purpose |
 | --- | --- | --- |
-| `wall` | id, level_id, path (JSON), thickness_m, kind | Walls, including curved ones (see [editor](editor.md#storing-shapes)) |
-| `zone` | id, level_id, kind, polygon (JSON), name | Main aisle, reading room, stairwell, elevator shaft |
+| `wall` | id, level_id, path (JSON), thickness_m, kind (exterior/interior) | Walls, including curved ones (see [editor](editor.md#storing-shapes)) |
+| `zone` | id, level_id, kind, polygon (JSON), name? | Main aisle, reading room, stairwell, elevator shaft (`kind`: `main_aisle`, `room`, `stairwell`, `elevator_shaft`) |
 
 ### Location
 
@@ -69,33 +69,61 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 
 | Table | Key fields | Purpose |
 | --- | --- | --- |
-| `node` | id, level_id, x, y, kind, label, connector_id? | Junction, access point, door, stair or elevator stop, entrance |
-| `edge` | id, from_node, to_node, kind, length_m, length_override?, width_m, step_count, slope_pct, door_type, one_way, cost_factor, status | Physical properties; accessibility is derived per profile |
-| `vertical_connector` | id, building_id, kind (stairs/elevator/ramp), name | Groups the nodes of one elevator, stairwell or ramp across levels |
+| `node` | id, level_id, x, y, kind, label?, connector_id? | Junction, access point, door, stair or elevator stop, entrance |
+| `edge` | id, from_node, to_node, kind, length_m, length_override_m?, width_m, step_count, slope_pct, door_type, one_way, cost_factor, status | Physical properties; accessibility is derived per profile |
+| `vertical_connector` | id, building_id, kind (stairs/elevator/ramp), name, level_time_s?, wait_time_s? | Groups the nodes of one elevator, stairwell or ramp across levels; `level_time_s` is the time per level (stairs and elevators), `wait_time_s` the average wait (elevators only) |
 | `qr_code` | code (PK), node_id, printed_at | A node can have several codes; a code is never reused |
 
-`edge.kind` is one of: `corridor`, `door`, `step`, `stairs`, `ramp`, `elevator`.
+`node.kind` is one of: `junction`, `entrance`, `door`, `access_point`, `connector`. A stop of a stairwell, elevator or ramp is a `connector` node with a `connector_id`; the connector says which of the three it is.
+
+`edge.kind` is one of: `corridor`, `door`, `step`, `stairs`, `ramp`, `elevator`. `edge.door_type` (`open`, `automatic`, `manual`) is set only on `door` edges, and `edge.status` is `open` or `closed`.
 
 ### Content
 
 | Table | Key fields | Purpose |
 | --- | --- | --- |
 | `item` | id, tenant_id, type, title, external_id? (e.g. ISBN), meta (JSON) | Generic: book, product, artwork |
-| `placement` | item_id, rack_id, copies, valid_from?, valid_to? | Where an item is; with a time window, a temporary placement that overrides the permanent one while it lasts |
+| `placement` | id, item_id, rack_id, copies, valid_from?, valid_to? | Where an item is; with a time window, a temporary placement that overrides the permanent one while it lasts |
 
 ### Administration
 
 | Table | Key fields | Purpose |
 | --- | --- | --- |
-| `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct, min_width_m, elevator_penalty | Default, wheelchair, step-free; thresholds per organisation |
-| `closure` | id, level_id, edge_ids or polygon, reason, valid_from, valid_to | Works, temporary exhibition |
+| `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct?, min_width_m?, elevator_penalty_s, walking_speed_m_s | Default, wheelchair, step-free; thresholds and walking speed per organisation |
+| `closure` | id, level_id, polygon?, reason, valid_from, valid_to | Works, temporary exhibition |
+| `closure_edge` | closure_id, edge_id | The edges a closure blocks: listed by hand, or flagged when an exhibition polygon is published |
 | `plan_revision` | id, building_id, version, status (draft/published), author, published_at | Version control of the floor plan |
 
 ## Design rules
 
 - **Units in metres, one origin per building.** All levels of a building share the same (x, y) system, so the elevator shaft has the same coordinates on floors 2 and 3. This makes the A\* heuristic usable across floors.
-- **`length_m` is computed, not typed in.** The length follows from the coordinates of both nodes. Only stairs and elevators get a `length_override` or fixed cost.
+- **`length_m` is computed, not typed in.** The length follows from the coordinates of both nodes. Only stairs and elevators get a `length_override_m` or fixed cost.
+- **One database for all tenants.** Every table belongs to a tenant, directly (`tenant_id`) or through its building; every query is scoped to one tenant ([ADR 0007](adr/0007-one-database-for-all-tenants.md)).
 - **Generic names in the schema, domain terms in the UI.** `rack`/`item` also cover a warehouse shelving unit or a museum display case. A tenant picks its own labels.
+
+## Time
+
+- **Stored in UTC.** Every point in time (`valid_from`, `valid_to`, `published_at`, `printed_at`) is UTC text in ISO 8601, for example `2026-11-29T14:00:00Z`. SQLite has no date type, but this format sorts and compares correctly as text, it is readable in a database browser, and `datetime('now')` and `strftime()` in SQLite also work in UTC.
+- **Each building has a timezone.** `building.timezone` is an IANA name (`Europe/Brussels`), never a fixed offset, because of daylight saving time. An administrator enters local time ("exhibition until 31 December, 18:00"), which is converted to UTC once; the UI converts back for display.
+- **The router only compares.** It checks time windows against the moment it is given, in UTC, and never needs the timezone or the clock.
+
+## Constraints in the schema
+
+The schema itself rejects data that would make a route wrong, so neither the editor nor `seed` can store it:
+
+| Rule | Constraint |
+| --- | --- |
+| A building has each floor only once | `UNIQUE(building_id, ordinal)` on `level` |
+| Floor + rack code identifies one rack | `UNIQUE(level_id, code)` on `rack` |
+| Stairs are never step-free, so never wheelchair accessible | `step` and `stairs` edges have `step_count > 0`; every other kind has `step_count = 0` |
+| The A\* heuristic never overestimates | `cost_factor >= 1` |
+| A door edge says what kind of door it is | `door_type` is set exactly on `door` edges |
+| Stairs and elevators have a cost per level; only elevators have a wait | `level_time_s` and `wait_time_s` checked against `vertical_connector.kind` |
+| A time window ends after it starts | `valid_to > valid_from` |
+| Times are UTC | Checked against the pattern `YYYY-MM-DDTHH:MM:SSZ` |
+| References point to existing rows | Foreign keys, enforced on every connection |
+
+Enum columns only accept their listed values, and tables are `STRICT`, so a value of the wrong type is rejected too. Rules that span several rows (the nodes of a `stairs` edge are on different levels, every rack is reachable) are checked by the validation on publish ([routing](routing.md#validation-on-publish)).
 
 ## Floors and mezzanines
 
@@ -117,7 +145,7 @@ Stairs, elevators and ramps are ordinary nodes and edges, grouped in a `vertical
 - **Stairwell** with a landing: nodes on 3, 3.5 and 4, stair edges 3↔3.5 and 3.5↔4. Stairs always have steps and are never wheelchair accessible.
 - **Ramp** to a half floor: a `ramp` edge between 3 and 3.5, with length and slope. If it runs next to the stairs, there are simply two parallel edges to choose from.
 - **Elevator**: nodes only on the floors where it stops. If 3.5 is reachable neither by elevator nor by ramp, the mezzanine is unreachable for wheelchair users, and validation shows this.
-- **Cost** of a vertical edge is a time: per floor for stairs, waiting time plus travel time per floor for an elevator, length divided by walking speed for a ramp. The administrator sets the values per connector.
+- **Cost** of a vertical edge is a time: `level_time_s` per floor for stairs, `wait_time_s` plus `level_time_s` per floor for an elevator, and length divided by the profile's `walking_speed_m_s` for a ramp. The administrator sets the values per connector.
 
 ## Accessibility
 
@@ -135,7 +163,7 @@ Wheelchair accessibility is not a checkbox but a derivation: the administrator r
 
 **A step is its own edge, not a property of a whole corridor.** Split the corridor where the step is: node before, node after, short `step` edge in between. The rest of the corridor stays usable, and a ramp next to the step is a parallel edge.
 
-**Thresholds** (maximum slope, minimum width) live in `route_profile`, not in code. Defaults come from the applicable regulations (in Flanders, the regional urban planning regulation on accessibility, *gewestelijke stedenbouwkundige verordening toegankelijkheid*); each organisation can adjust them.
+**Thresholds** (maximum slope, minimum width) and the walking speed live in `route_profile`, not in code. Defaults come from the applicable regulations (in Flanders, the regional urban planning regulation on accessibility, *gewestelijke stedenbouwkundige verordening toegankelijkheid*); each organisation can adjust them.
 
 ## Racks, head racks and tables
 
