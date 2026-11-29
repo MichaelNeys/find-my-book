@@ -92,7 +92,8 @@ This project is developed with the help of an AI assistant ([Claude Code](https:
 | [Routing](docs/routing.md) | A\*, cost function, heuristic, profiles, directions |
 | [Editor](docs/editor.md) | Drawing floor plans in SVG, aisle generator, publishing |
 | [Changes and scaling](docs/changes-and-scaling.md) | Draft/publish, synchronisation, large buildings and catalogues |
-| [Development](docs/development.md) | Docker environment, conventions, testing |
+| [Development](docs/development.md) | Docker environment, common commands, test data, CI |
+| [Conventions](docs/conventions.md) | Code, naming, testing, Git and documentation conventions |
 | [Roadmap](docs/roadmap.md) | Phases, decisions, open questions and risks |
 | [ADRs](docs/adr/) | Architecture decision records |
 | [Glossary](docs/glossary.md) | Terms and their schema names |

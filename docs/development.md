@@ -113,8 +113,10 @@ Besides the development environment there will be a multi-stage production image
 
 ## Working agreements
 
+The full code and Git conventions are in [conventions.md](conventions.md). In short:
+
 - **Branches:** `main` always works. Work on a separate branch per phase or feature and merge through a pull request; CI must pass before merging.
-- **Commits:** short, descriptive messages in the imperative mood, e.g. `routing: add wheelchair profile`.
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) in the imperative mood, e.g. `feat(routing): add wheelchair profile`.
 - **Formatting and linting:** `cargo fmt`, `cargo clippy -- -D warnings`, Prettier and ESLint for the frontend.
 - **Tests:** the router has unit tests on the test building; every router bug first gets a failing test.
 - **WebAssembly bundle:** check its size on every build; `routing` must not gain database or network dependencies.

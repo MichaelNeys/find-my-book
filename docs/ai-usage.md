@@ -39,4 +39,4 @@ Newest entries at the bottom. Add an entry whenever AI contributes something sub
 
 | What | AI contribution | Author's contribution |
 | --- | --- | --- |
-|  |  |  |
+| Conventions and agent instructions ([conventions.md](conventions.md), `AGENTS.md`) | Adapted the conventions copied from another project to this one (crates, glossary vocabulary, `tracing`, server and wasm error handling, a frontend section, roadmap phases instead of use cases, no teammates); rewrote `AGENTS.md` around this log; linked the conventions from the README and `development.md` | Brought the conventions, `AGENTS.md`, `CLAUDE.md` and `.claude/` over from the earlier project and removed the teammates; to be reviewed |
