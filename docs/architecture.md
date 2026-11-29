@@ -66,7 +66,7 @@ sequenceDiagram
     participant S as Server
 
     B->>P: scans QR (https://…/q/K-2)
-    P->>S: GET /buildings/{id}/snapshot (If-None-Match: version)
+    P->>S: GET /api/buildings/{id}/snapshot (If-None-Match: version)
     alt new version
         S-->>P: 200 graph + floor plan (JSON)
     else unchanged or offline
@@ -79,7 +79,7 @@ sequenceDiagram
     P-->>B: route on the map, step by step
 ```
 
-When online, the server can also compute the route itself (`/route` endpoint) with exactly the same code; useful for tests and for clients without WebAssembly.
+When online, the server can also compute the route itself (`/api/buildings/{id}/route` endpoint) with exactly the same code; useful for tests and for clients without WebAssembly.
 
 ### Publishing a floor plan
 

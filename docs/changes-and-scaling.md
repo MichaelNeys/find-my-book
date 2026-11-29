@@ -16,7 +16,7 @@ An administrator dragging a rack halfway must not send visitors into a broken gr
 
 ### Effect on clients
 
-- The app requests `GET /buildings/{id}/snapshot` with the last known version (ETag).
+- The app requests `GET /api/buildings/{id}/snapshot` with the last known version (ETag).
 - If there is a new version, it downloads graph + floor plan again.
 - Closures and moved items arrive as small deltas.
 - A route already on screen stays valid until the next scan.
