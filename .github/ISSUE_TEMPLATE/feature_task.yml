@@ -1,0 +1,38 @@
+name: Feature task
+description: Create a planned feature or implementation task
+title: "[Task]: "
+labels: ["feature"]
+body:
+  - type: input
+    id: use-case
+    attributes:
+      label: Related use case
+      description: Reference the use case ID if applicable.
+      placeholder: e.g., UC10
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What needs to be implemented and why?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: Specific conditions that must be met for this task to be considered done.
+      placeholder: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - High
+        - Medium
+        - Low
+    validations:
+      required: true
