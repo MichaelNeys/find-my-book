@@ -4,11 +4,11 @@ title: "[Task]: "
 labels: ["feature"]
 body:
   - type: input
-    id: use-case
+    id: phase
     attributes:
-      label: Related use case
-      description: Reference the use case ID if applicable.
-      placeholder: e.g., UC10
+      label: Related phase
+      description: Reference the phase ID if applicable.
+      placeholder: e.g., P0
   - type: textarea
     id: summary
     attributes:
