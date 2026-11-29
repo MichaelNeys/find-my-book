@@ -16,5 +16,5 @@ serde = { version = "1", features = ["derive"] }
 lto = true
 
 # Small WebAssembly bundle; only affects the wasm crate's release build.
-[profile.release.package.fmb-wasm]
+[profile.release.package.fmx-wasm]
 opt-level = "s"

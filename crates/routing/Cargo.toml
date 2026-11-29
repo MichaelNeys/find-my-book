@@ -1,5 +1,5 @@
 [package]
-name = "fmb-routing"
+name = "fmx-routing"
 description = "A* routing over the building graph, shared by server and PWA"
 version.workspace = true
 edition.workspace = true
@@ -9,4 +9,4 @@ publish.workspace = true
 name = "routing"
 
 [dependencies]
-# Only `fmb-core` is allowed here (no I/O); added in phase 2.
+# Only `fmx-core` is allowed here (no I/O); added in phase 2.

@@ -1,6 +1,6 @@
 # Conventions
 
-This document defines the code and project conventions for the whole repository: the Rust workspace in [`crates/`](../crates/) (`fmb-core`, `fmb-routing`, `fmb-server`, `fmb-wasm`) and the SvelteKit app in [`frontend/`](../frontend/).
+This document defines the code and project conventions for the whole repository: the Rust workspace in [`crates/`](../crates/) (`fmx-core`, `fmx-routing`, `fmx-server`, `fmx-wasm`) and the SvelteKit app in [`frontend/`](../frontend/).
 
 The Rust conventions follow the most widely used Rust standards: the [Rust Style Guide](https://doc.rust-lang.org/style-guide/) (`rustfmt`), the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) (naming, docs), [RFC 430](https://rust-lang.github.io/rfcs/0430-finalizing-naming-conventions.html) (naming) and [RFC 1574](https://rust-lang.github.io/rfcs/1574-more-api-documentation-conventions.html) (doc sections). The frontend follows the defaults of SvelteKit, Prettier and ESLint as configured in [`frontend/`](../frontend/).
 
@@ -200,7 +200,7 @@ pub struct Edge {
 
 | Kind                         | Style                                       | Example                                |
 | ---------------------------- | ------------------------------------------- | -------------------------------------- |
-| Crate                        | `fmb-` + `kebab-case` in Cargo, `snake_case` in code | `fmb-routing` / `routing`     |
+| Crate                        | `fmx-` + `kebab-case` in Cargo, `snake_case` in code | `fmx-routing` / `routing`     |
 | Module (file)                | `snake_case`                                | `route_profile.rs`, `snapshot.rs`      |
 | Struct / enum / trait        | `PascalCase`                                | `RackAccess`, `RouteResult`, `SnapshotError` |
 | Enum variant                 | `PascalCase`                                | `EdgeKind::Elevator`                   |
@@ -249,7 +249,7 @@ Error types end in `Error` (`SnapshotError`, `ApiError`); their variants do not 
 | Enum values in SQL/JSON    | `snake_case`                       | `"head_rack"`, `"display_case"`             |
 | API path                   | `/api/` + lowercase; resources are plural nouns, a computed result is a singular noun after its resource | `/api/buildings/{id}/snapshot`, `/api/buildings/{id}/route` |
 | PWA route                  | lowercase, short (not under `/api/`) | `/q/{code}`                               |
-| Environment variable       | `UPPER_SNAKE_CASE`, `FMB_` prefix for our own settings; standard names stay as they are | `FMB_DATA_DIR`, `PORT`, `RUST_LOG`, `DATABASE_URL` |
+| Environment variable       | `UPPER_SNAKE_CASE`, `FMX_` prefix for our own settings; standard names stay as they are | `FMX_DATA_DIR`, `PORT`, `RUST_LOG`, `DATABASE_URL` |
 | Git branch                 | see [14.1](#141-branches)          | `feature/phase-2-route-profiles`            |
 
 ---
@@ -441,7 +441,7 @@ impl Graph {
   2. External crates
   3. Our own crates (`core_types::...`, `routing::...`)
   4. Current crate (`crate::...`, `super::...`)
-- `fmb-core` is imported as `core_types`, because `core` is Rust's built-in library ([development](development.md#crate-names)).
+- `fmx-core` is imported as `core_types`, because `core` is Rust's built-in library ([development](development.md#crate-names)).
 - No glob imports (`use foo::*`), except `use super::*` in test modules and preludes (`wasm_bindgen::prelude::*`).
 - Import types directly (`use core_types::edge::Edge`); import the parent module for functions (`use std::fs; fs::read(...)`).
 - Visibility is as small as possible: private by default, `pub(crate)` for crate-internal use, `pub` only for the real API.

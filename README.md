@@ -1,8 +1,8 @@
-# Find My Book
+# Find My X
 
-**Find My Book** is a web-based SaaS platform that lets organisations model their building, manage locations and guide visitors to their destination. The concrete use case is a library: a visitor scans a QR code (or enters the floor and rack they are standing at), picks a book and gets the fastest (or a wheelchair-accessible) route to the right rack, across multiple floors and even offline.
+**Find My X** is a web-based SaaS platform that lets organisations model their building, manage locations and guide visitors to their destination. The concrete use case is a library: a visitor scans a QR code (or enters the floor and rack they are standing at), picks a book and gets the fastest (or a wheelchair-accessible) route to the right rack, across multiple floors and even offline.
 
-The system is deliberately generic: `rack`, `item` and `level` cover a warehouse shelving unit, a museum display case or a hospital wing just as well. The library is the demonstration.
+The system is deliberately generic: `rack`, `item` and `level` cover a warehouse shelving unit, a museum display case or a hospital wing just as well. The library is the demonstration. That is also where the name comes from: the X is whatever is being searched for, a book in a library, a product in a large shop or a part in an industrial hall. The assignment calls the project "Find My Book" ([assignment](docs/assignment.md)).
 
 > Individual project, Bachelor of Computer Science, Hasselt University (UHasselt).  
 > Supervisor: Prof. dr. Bart Moelans  
@@ -14,7 +14,7 @@ The system is deliberately generic: `rack`, `item` and `level` cover a warehouse
 
 ## What the system does (goal)
 
-| Requirement | How Find My Book addresses it |
+| Requirement | How Find My X addresses it |
 | --- | --- |
 | **Model the environment**: floors, stairs, elevators, aisles, racks of different shapes and orientations, temporary obstacles | Floor plan (geometry) and walking graph (topology) kept separate; 2.5D model with floors as a decimal ordinal; stairs/elevators/ramps as edges; closures and displays with a time window |
 | **Route planning** from a start location to a book location | A\* over an in-memory graph, with multiple goals (every rack holding a copy), cost in seconds and route profiles (default, wheelchair, step-free) |

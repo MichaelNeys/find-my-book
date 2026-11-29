@@ -8,7 +8,7 @@ x-rust: &rust
     args:
       UID: ${UID:-1000}
       GID: ${GID:-1000}
-  image: find-my-book/rust-dev
+  image: find-my-x/rust-dev
 
 services:
   backend:
@@ -16,7 +16,7 @@ services:
     command: cargo watch --why -w crates -w Cargo.toml -x "run --bin server"
     environment:
       PORT: 8080
-      RUST_LOG: info,fmb_server=debug
+      RUST_LOG: info,fmx_server=debug
     volumes:
       - .:/app
       # Each Rust service has its own registry: Cargo's download lock does not
@@ -42,7 +42,7 @@ services:
     build:
       context: ./docker
       dockerfile: node.Dockerfile
-    image: find-my-book/node-dev
+    image: find-my-x/node-dev
     environment:
       API_URL: http://backend:8080
     volumes:
