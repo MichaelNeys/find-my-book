@@ -37,7 +37,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD** and **MAY** are used as in [RFC
 - **Generic names in code, library terms only in the UI** ([ADR 0006](adr/0006-generic-schema-tenant-labels.md)). Code says `item` and `rack`, never `book` or `shelf`; "book" only appears in UI messages.
 - **Readable over clever.** Code is read far more often than written. Prefer the obvious solution.
 - **One responsibility per function, struct and module.** If a function needs "and" in its summary line, split it.
-- **No magic values.** Numbers and strings with a meaning get a named constant (`const DOOR_PENALTY_S: f64 = 3.0;`, not `3.0`).
+- **No magic values.** Numbers and strings with a meaning get a named constant (`const MAX_TABLE_ACCESS_POINTS: usize = 4;`, not `4`). Values that an organisation can configure (profile thresholds, penalties, walking speed) are data in the database, not constants in code ([data model](data-model.md#accessibility)).
 - **No dead code.** Do not commit commented-out code or unused functions. Git remembers old versions.
 - **Leave the formatter in charge.** Formatting discussions are settled by `rustfmt` and Prettier (see [section 16](#16-tooling-and-enforcement)).
 - **`core` and `routing` stay pure.** They MUST NOT depend on database, network, file-system or async code, so they keep compiling to WebAssembly ([ADR 0003](adr/0003-rust-backend-wasm-router.md)).
@@ -92,88 +92,87 @@ Doc comments use `///` for items and `//!` for files/modules, written in Markdow
 - `# Errors` lists every error variant that can be returned and when.
 - `# Examples` contains a code block that compiles and runs as a doc test (`cargo test` runs it). Use `no_run` if it needs a database or network, and `ignore` only as a last resort.
 
+The templates below show the layout of a contract. They use the sketch of the router interface from [routing](routing.md#crate-interface-sketch) and are not meant to compile on their own; in the code, every `# Examples` block MUST compile.
+
 Full template:
 
 ```rust
-/// Finds the cheapest route from a start node to any access point of the item.
+/// Finds the cheapest route from the start nodes to any of the goal nodes.
 ///
-/// Every rack that holds a copy of the item is a goal; the route ends at the
-/// access point with the lowest total cost. Closed edges are skipped.
+/// The goals are the access points of every rack that holds the item; the
+/// route ends at the goal with the lowest total cost. Edges with
+/// `status = closed` or covered by a closure that is active at `request.at`
+/// are skipped.
 ///
 /// # Arguments
 ///
 /// * `graph` - The walking graph of the published plan version.
-/// * `start` - The node the visitor stands at.
-/// * `goals` - The access-point nodes of every rack that holds the item.
-/// * `profile` - The route profile that filters and weights the edges.
+/// * `request` - The start and goal nodes, the route profile, the closures
+///   and the moment the route is walked.
 ///
 /// # Returns
 ///
-/// The route with its nodes in walking order and its total cost.
-///
-/// # Errors
-///
-/// * [`RouteError::UnknownNode`] if `start` is not in `graph`.
-/// * [`RouteError::NoGoals`] if `goals` is empty.
-/// * [`RouteError::Unreachable`] if no goal can be reached under `profile`.
+/// * [`RouteResult::Found`] with the cheapest route under the profile.
+/// * [`RouteResult::Blocked`] with a route that ignores the profile, and the
+///   edges that block it, when only such a route exists.
+/// * [`RouteResult::Unreachable`] when no goal can be reached at all.
 ///
 /// # Panics
 ///
-/// Never panics; all invalid input results in an error.
+/// Never panics; unknown nodes give [`RouteResult::Unreachable`].
 ///
 /// # Preconditions
 ///
-/// * Every node in `goals` belongs to `graph`.
+/// * `request.starts` and `request.goals` are not empty.
 ///
 /// # Postconditions
 ///
 /// * `graph` is not changed.
-/// * The first node of the route is `start`; the last node is one of `goals`.
+/// * A returned route starts at one of `request.starts` and ends at one of
+///   `request.goals`.
 ///
 /// # Examples
 ///
+/// ```no_run
+/// let result = find_route(&graph, &request);
 /// ```
-/// let route = find_route(&graph, start, &goals, &RouteProfile::wheelchair())?;
-/// ```
-pub fn find_route(
-    graph: &Graph,
-    start: NodeId,
-    goals: &[NodeId],
-    profile: &RouteProfile,
-) -> Result<Route, RouteError> {
+pub fn find_route(graph: &Graph, request: &RouteRequest) -> RouteResult {
 ```
 
 Minimal contract:
 
 ```rust
-/// Returns whether the edge can be walked at the given time.
+/// Returns whether the closure is in force at the given time.
 ///
 /// # Arguments
 ///
-/// * `at` - The moment the visitor would walk the edge.
+/// * `at` - The moment to check, in UTC.
 ///
 /// # Returns
 ///
-/// `false` while a closure covers the edge, `true` otherwise.
-pub fn is_open(&self, at: Timestamp) -> bool {
+/// `true` from `valid_from` up to `valid_to`, `false` otherwise.
+pub fn is_active(&self, at: Timestamp) -> bool {
 ```
 
-**Structs, enums and traits** get a doc comment with a summary. **Every field and every enum variant** gets its own `///` line, stating the unit where relevant:
+**Structs, enums and traits** get a doc comment with a summary. **Every field and every enum variant** gets its own `///` line, stating the unit where relevant. The example is an excerpt of `edge` from the [data model](data-model.md):
 
 ```rust
 /// A connection between two nodes in the walking graph.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Edge {
+    /// Unique ID of the edge.
+    pub id: EdgeId,
     /// The node the edge starts at.
     pub from_node: NodeId,
     /// The node the edge ends at.
     pub to_node: NodeId,
-    /// What kind of connection this is (corridor, stairs, elevator, ...).
+    /// What kind of connection this is (corridor, step, stairs, ramp, elevator).
     pub kind: EdgeKind,
     /// Walking length in metres, computed from the node coordinates.
     pub length_m: f64,
-    /// Number of steps; `0` for a level connection.
+    /// Number of steps; `0` unless `kind` is `step` or `stairs`.
     pub step_count: u32,
+    // ... the other columns of `edge`: width_m, slope_pct, door_type, one_way, ...
 }
 ```
 
@@ -189,12 +188,12 @@ pub struct Edge {
   - Good: `rack_access`, `route_profile`, `step_count`
   - Bad: `ra`, `rp`, `cnt`, `tmp`, `data2`
 - Single-letter names are only allowed for loop counters (`i`, `j`) in short loops, coordinates (`x`, `y`) and generic type parameters (`T`).
-- **Booleans** read as a yes/no question: `is_open`, `has_elevator`, `allow_stairs`, `one_way`. Avoid negations (`is_not_valid`).
+- **Booleans** read as a yes/no question: `is_active`, `has_elevator`, `can_use_stairs`. Avoid negations (`is_not_valid`). Fields that mirror a data-model column keep the column name (`allow_stairs`, `one_way`): the [data model](data-model.md) names win.
 - **Functions are verbs** (`find_route`, `publish_plan`, `load_snapshot`); **types and variables are nouns** (`RouteProfile`, `placement`).
 - **Collections are plural**: `edges`, `placements`. A single item is singular: `edge`.
 - **Units go in the name** when the type does not carry them, as in the [data model](data-model.md): `width_m`, `elevation_m`, `rotation_deg`, `slope_pct`, `cost_s`, `timeout_ms`. Coordinates `x` and `y` are always metres from the building origin and need no suffix.
 - **Same concept, same name** in every crate, in SQL and in the frontend (see [section 1](#1-general-rules)).
-- **Acronyms are written as one word** in type names: `QrCode`, `JsonSnapshot`, `ApiError` (RFC 430).
+- **Acronyms are written as one word** in type names: `QrCode`, `ApiError` (RFC 430).
 - Do not use names that shadow standard types or prelude items (`Result`, `Option`, `Box`, `Vec`, `String`).
 
 ### 3.2 Rust names (RFC 430, API Guidelines)
@@ -203,16 +202,16 @@ pub struct Edge {
 | ---------------------------- | ------------------------------------------- | -------------------------------------- |
 | Crate                        | `fmb-` + `kebab-case` in Cargo, `snake_case` in code | `fmb-routing` / `routing`     |
 | Module (file)                | `snake_case`                                | `route_profile.rs`, `snapshot.rs`      |
-| Struct / enum / trait        | `PascalCase`                                | `RackAccess`, `RouteError`, `GraphStore` |
+| Struct / enum / trait        | `PascalCase`                                | `RackAccess`, `RouteResult`, `SnapshotError` |
 | Enum variant                 | `PascalCase`                                | `EdgeKind::Elevator`                   |
 | Function / method            | `snake_case`                                | `find_route`, `access_points`          |
 | Variable / parameter / field | `snake_case`                                | `level_id`, `step_count`               |
-| Constant / static            | `UPPER_SNAKE_CASE`                          | `DEFAULT_WALKING_SPEED_M_S`            |
-| Type parameter               | `PascalCase`, short                         | `T`, `S: GraphStore`                   |
+| Constant / static            | `UPPER_SNAKE_CASE`                          | `MAX_TABLE_ACCESS_POINTS`              |
+| Type parameter               | `PascalCase`, short                         | `T`, `K: Ord`                          |
 | Lifetime                     | short lowercase                             | `'a`, `'graph`                         |
 | Macro                        | `snake_case!`                               | `node_ids!`                            |
-| Feature flag                 | `kebab-case`                                | `sqlite-catalogue`                     |
-| Binary                       | `kebab-case`                                | `server`, `seed`, `generate`           |
+| Feature flag                 | `kebab-case`                                | (none yet)                             |
+| Binary                       | `kebab-case`                                | `server`; planned: `seed`, `generate`  |
 | Unused variable              | leading `_`                                 | `_guard`                               |
 | Test module                  | `tests`                                     | `#[cfg(test)] mod tests`               |
 | Test function                | `<unit>_<behaviour>`                        | `find_route_avoids_stairs_for_wheelchair` |
@@ -227,14 +226,14 @@ Method naming conventions from the API Guidelines:
 | `as_<x>`             | Cheap borrowed view, no allocation           | `as_str()`                          |
 | `to_<x>`             | Expensive conversion, new value              | `to_snapshot()`                     |
 | `into_<x>`           | Conversion that consumes `self`              | `into_inner()`                      |
-| `is_<x>` / `has_<x>` | Returns `bool`                               | `is_open()`, `has_elevator()`       |
+| `is_<x>` / `has_<x>` | Returns `bool`                               | `is_active()`, `has_elevator()`     |
 | `try_<x>`            | Fallible version of `<x>`, returns `Result`  | `try_publish()`                     |
 | Getter               | **No** `get_` prefix                         | `level()`, not `get_level()`        |
 | Setter               | `set_<x>`                                    | `set_status(...)`                   |
 | Mutable getter       | `<x>_mut`                                    | `edges_mut()`                       |
 | Iterators            | `iter`, `iter_mut`, `into_iter`              | `edges.iter()`                      |
 
-Error types end in `Error` (`RouteError`, `SnapshotError`); their variants do not repeat it (`RouteError::Unreachable`, not `RouteError::UnreachableError`).
+Error types end in `Error` (`SnapshotError`, `ApiError`); their variants do not repeat it (`SnapshotError::UnknownNode`, not `SnapshotError::UnknownNodeError`).
 
 ### 3.3 Names outside the code
 
@@ -248,7 +247,8 @@ Error types end in `Error` (`RouteError`, `SnapshotError`); their variants do no
 | Migration                  | `sqlx` default: `<timestamp>_<description>.sql` | `20261201120000_create_level.sql` |
 | JSON fields (API, snapshot)| `snake_case`, same as the column   | `"step_count": 2`                           |
 | Enum values in SQL/JSON    | `snake_case`                       | `"head_rack"`, `"display_case"`             |
-| API path                   | `/api/` + lowercase, plural nouns  | `/api/buildings/{id}/levels`                |
+| API path                   | `/api/` + lowercase; resources are plural nouns, a computed result is a singular noun after its resource | `/api/buildings/{id}/snapshot`, `/api/buildings/{id}/route` |
+| PWA route                  | lowercase, short (not under `/api/`) | `/q/{code}`                               |
 | Environment variable       | `UPPER_SNAKE_CASE`, `FMB_` prefix for our own settings; standard names stay as they are | `FMB_DATA_DIR`, `PORT`, `RUST_LOG`, `DATABASE_URL` |
 | Git branch                 | see [14.1](#141-branches)          | `feature/phase-2-route-profiles`            |
 
@@ -296,12 +296,12 @@ Order inside an `impl` block: constructors (`new`, `with_*`, `from_*`), getters,
 - **Contracts say what, comments say why.** Do not repeat in a comment what the code already says clearly.
 
   ```rust
-  // Bad: add the penalty.
-  cost_s += ELEVATOR_PENALTY_S;
+  // Bad: divide the distance by the speed.
+  let heuristic_s = distance_m / max_walking_speed_m_s;
 
-  // Good: waiting for the elevator dominates the ride itself, so a fixed
-  // penalty keeps short elevator trips from beating a flight of stairs.
-  cost_s += ELEVATOR_PENALTY_S;
+  // Good: dividing by the highest walking speed of any profile means the
+  // heuristic never overestimates, so A* still finds the cheapest route.
+  let heuristic_s = distance_m / max_walking_speed_m_s;
   ```
 
 - Comments are full English sentences with a capital letter and a period, on their own line above the code they explain.
@@ -322,12 +322,14 @@ Order inside an `impl` block: constructors (`new`, `with_*`, `from_*`), getters,
 
 - Make invalid states unrepresentable: use `enum`s and `Option` instead of flags and magic values (`EdgeKind::Stairs`, not `kind: u8`).
 - Use `Option<T>` for "may be missing" (`aisle_id` of a free-standing table, `valid_to` of a permanent placement), never sentinel values like `-1`, `0` or `""`.
+- An outcome that is a normal part of the domain is an enum variant, not an error: "no accessible route" is `RouteResult::Blocked`, not an `Err`.
 - Derive common traits where they make sense, in this order: `Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default`, then `Serialize, Deserialize`. Every public type implements `Debug`.
 - Prefer borrowing (`&str`, `&[T]`) in parameters over owned types (`String`, `Vec<T>`) unless the function needs ownership.
 - Use the **newtype pattern** for IDs and other values of the same primitive type that are easy to mix up (`struct NodeId(i64)`, `struct LevelId(i64)`), so a rack ID can never be passed where a node ID is expected.
 - Floor ordinals are decimal (`3.5` for a mezzanine); never compare them with `==` on a raw `f64`. Wrap them in a type with a defined ordering and equality.
 - Use `std::path::Path`/`PathBuf` for paths, never `&str`/`String`.
 - Points in time are stored and exchanged in UTC; they are converted to local time only in the UI. Durations use `std::time::Duration`, or a name with a unit (`cost_s`) for routing costs.
+- **`core` and `routing` never read the clock.** The caller passes the moment as an argument (`at: Timestamp`, as in `RouteRequest`). This keeps them testable, and `std::time::SystemTime::now()` panics on `wasm32-unknown-unknown`.
 - `unsafe` is not allowed, unless it is unavoidable, documented with `# Safety` and a `// SAFETY:` comment at the `unsafe` block, and the reason is recorded in the pull request.
 
 ---
@@ -341,16 +343,43 @@ Rust has no classes and no inheritance; structs, `impl` blocks and traits are us
 - **Every table in the data model and every concept in the glossary that the code uses MUST have a type with the same name** (`rack_access` → `RackAccess`, `route_profile` → `RouteProfile`). A new concept that the code needs SHOULD be added to the glossary.
 - **Encapsulation:** fields are private and are read and changed through methods when the type has rules to protect (a `Graph` whose edges must point to existing nodes). Plain value types without rules (`Point`, `Edge` as read from a snapshot) MAY have `pub` fields.
 - **No inheritance tricks:** do not imitate inheritance with `Deref`, macros or a "base struct" that is copied into every type. Shared behaviour goes into a trait (default methods); shared data goes into a struct that is used as a field (composition).
-- **Program to the trait at the boundaries:** code that depends on a replaceable part (where the graph or the catalogue comes from: SQLite on the server, a snapshot in the PWA) depends on a trait, not on a concrete struct. This keeps `routing` free of I/O and makes tests with in-memory fakes easy ([section 11](#11-tests)).
-- **Static dispatch by default:** use generics (`fn find_route<G: GraphView>(graph: &G, ...)`). Use `Box<dyn Trait>` only when the concrete type is chosen at runtime.
+- **One concrete type until there is a second implementation.** The router works on one in-memory `Graph`, built from the snapshot on the server and in the PWA alike ([ADR 0004](adr/0004-offline-snapshot.md)). Introduce a trait only when a second real implementation appears, and record it in the design document it belongs to ([routing](routing.md) for the graph).
+- **Static dispatch by default:** when a trait is used, prefer generics (`fn shortest<T: Ord>(items: &[T])`). Use `Box<dyn Trait>` only when the concrete type is chosen at runtime.
 - **Free functions** are only for small helpers that belong to no type, and for Axum handlers. If a free function mainly works on one type, make it a method of that type.
 - **Axum handlers stay thin:** they parse the request, call a method on a domain or service type, and turn the result into a response. Business rules do not live in handlers.
 
 ### 7.2 Example
 
+A `Graph` has rules to protect (every edge points to existing nodes), so its fields are private and it is built and read through methods:
+
 ```rust
-/// Read-only access to a walking graph, from SQLite or from a snapshot.
-pub trait GraphView {
+/// The walking graph of one published plan version, held in memory.
+pub struct Graph {
+    /// The nodes, by ID.
+    nodes: HashMap<NodeId, Node>,
+    /// The outgoing edges of every node.
+    edges_from: HashMap<NodeId, Vec<Edge>>,
+}
+
+impl Graph {
+    /// Builds the graph from a published snapshot.
+    ///
+    /// # Arguments
+    ///
+    /// * `snapshot` - The snapshot of one building.
+    ///
+    /// # Returns
+    ///
+    /// The graph with every node and edge of the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// * [`SnapshotError::UnknownNode`] if an edge points to a node that is
+    ///   not in the snapshot.
+    pub fn from_snapshot(snapshot: &Snapshot) -> Result<Self, SnapshotError> {
+        // ...
+    }
+
     /// Returns the edges that start at a node.
     ///
     /// # Arguments
@@ -360,18 +389,7 @@ pub trait GraphView {
     /// # Returns
     ///
     /// The outgoing edges; empty when `node` has none or does not exist.
-    fn edges_from(&self, node: NodeId) -> &[Edge];
-}
-
-/// A walking graph loaded from a published snapshot.
-pub struct SnapshotGraph {
-    /// Outgoing edges per node, indexed by node.
-    edges: HashMap<NodeId, Vec<Edge>>,
-}
-
-impl GraphView for SnapshotGraph {
-    /// Returns the outgoing edges from the snapshot.
-    fn edges_from(&self, node: NodeId) -> &[Edge] {
+    pub fn edges_from(&self, node: NodeId) -> &[Edge] {
         // ...
     }
 }
@@ -382,8 +400,8 @@ impl GraphView for SnapshotGraph {
 ## 8. Error handling
 
 - Functions that can fail return `Result<T, E>`. Use the `?` operator to pass errors up.
-- Each module or crate defines its own error enum (`RouteError`, `SnapshotError`) that implements `std::error::Error` and `Display`, using the `thiserror` crate.
-- In binaries (`server`, `seed`, `generate`), errors at the top level MAY be collected with `anyhow`; library crates (`core`, `routing`) and module APIs MUST use concrete error types.
+- Each module or crate defines its own error enum (`SnapshotError`, `ApiError`) that implements `std::error::Error` and `Display`, using the `thiserror` crate.
+- In binaries (`server`, and the planned `seed` and `generate`), errors at the top level MAY be collected with `anyhow`; library crates (`core`, `routing`) and module APIs MUST use concrete error types.
 - **The server turns errors into HTTP responses.** It has one error type that implements Axum's `IntoResponse` and maps each case to a status code (`404` for an unknown building, `422` for an invalid plan, `500` for a database failure). Internal details (SQL errors, file paths) are logged, never sent to the client.
 - **In `wasm`,** errors cross the boundary as a `JsError` with a readable message; the PWA shows a message key, not the raw text.
 - Handle errors at the level where you can do something useful with them. Do not discard a `Result` with `let _ =` or `.ok()` only to ignore it.
@@ -399,7 +417,7 @@ impl GraphView for SnapshotGraph {
 
 ## 9. Logging
 
-- The server and the binaries use the `tracing` crate, set up with `tracing-subscriber` and filtered with `RUST_LOG`. **No `println!`/`eprintln!` for diagnostics**; they are only for real program output (for example `generate` writing JSON to stdout).
+- The server and the binaries use the `tracing` crate, set up with `tracing-subscriber` and filtered with `RUST_LOG`. **No `println!`/`eprintln!` for diagnostics**; they are only for real program output (for example the planned `generate` binary writing JSON to stdout).
 - `core` and `routing` do not log; they return results and errors, and the caller decides what to log.
 - Use the levels consistently:
 
@@ -437,34 +455,41 @@ impl GraphView for SnapshotGraph {
 - Tests follow the **Arrange – Act – Assert** structure, with a blank line between the three parts.
 - One behaviour per test. The test name says the unit and the expected behaviour (see [3.2](#32-rust-names-rfc-430-api-guidelines)).
 - Tests have a contract too ([2.1](#21-rules)): a summary line that states what is checked. Arguments, returns and errors are not needed.
-- `unwrap()` and `expect()` are allowed in tests.
+- `unwrap()` and `expect()` are allowed in tests; the test module allows them with `#[allow(clippy::unwrap_used)]` ([section 16](#16-tooling-and-enforcement)).
 - Tests do not depend on each other, on the order in which they run or on the network. Server tests use an in-memory SQLite database or a temporary file, never `data/`.
 - Unit tests live in a `#[cfg(test)] mod tests` at the bottom of the file; integration tests live in the crate's `tests/` folder.
 - Router tests read the buildings in [`fixtures/`](../fixtures/) directly, without a database ([development](development.md#test-data)). A new routing case gets its own small fixture.
 
 ```rust
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
     /// Checks that the wheelchair profile never routes over stairs.
     #[test]
     fn find_route_avoids_stairs_for_wheelchair() {
-        let graph = load_fixture("test-building.json");
+        let fixture = Fixture::load("test-building.json").unwrap();
+        let request = fixture.route_request("entrance", "K01", "wheelchair");
 
-        let route = find_route(&graph, ENTRANCE, &[MEZZANINE_RACK], &RouteProfile::wheelchair());
+        let result = find_route(fixture.graph(), &request);
 
-        assert!(route.unwrap().edges().iter().all(|edge| edge.kind != EdgeKind::Stairs));
+        let RouteResult::Found(route) = result else {
+            panic!("expected a route, got {result:?}");
+        };
+        assert!(route.edges().iter().all(|edge| edge.kind != EdgeKind::Stairs));
     }
 }
 ```
+
+The route profile comes from the fixture, like the rest of the building, so tests use the same thresholds as the seeded database.
 
 ---
 
 ## 12. Files and folders
 
 - One main type per file, named after the file (`route_profile.rs` → `RouteProfile`, `snapshot.rs` → `Snapshot`). Small helper types that only serve that type MAY live in the same file.
-- The workspace has four crates in [`crates/`](../crates/): `core`, `routing`, `server` (with the binaries `server`, `seed` and `generate`) and `wasm`. They are members of one Cargo workspace at the repository root, with one `Cargo.lock`. Shared dependency versions go in `[workspace.dependencies]`.
+- The workspace has four crates in [`crates/`](../crates/): `core`, `routing`, `server` (with the binary `server`, and later `seed` and `generate`) and `wasm`. They are members of one Cargo workspace at the repository root, with one `Cargo.lock`. Shared dependency versions go in `[workspace.dependencies]`.
 - `cargo` commands are run at the repository root, inside the development container (`docker compose run --rm backend cargo ...`, see [development](development.md#common-commands)).
 - SQL migrations live in `crates/server/migrations/`; the `.sqlx/` query cache is committed ([development](development.md#continuous-integration)).
 - Folders are named in `snake_case` (Rust modules) or `kebab-case` (crates, docs, fixtures, frontend routes).
@@ -493,7 +518,7 @@ Prettier ([`frontend/prettier.config.js`](../frontend/prettier.config.js)) and E
 - **No hard-coded UI text.** Every string the user sees comes from a Paraglide message in [`frontend/messages/`](../frontend/messages/) (`m.app_title()`). Message keys are `snake_case` and grouped by screen with a prefix (`route_step_turn_left`, `admin_rack_code_label`).
 - **Library terms only here.** Messages may say "book" and "shelf"; variables and types use the generic names from the glossary (`item`, `rack`).
 - Shared code lives in `src/lib/` and is imported through the `#lib` alias (`import { m } from '#lib/paraglide/messages.js'`).
-- API types mirror the JSON from the server with the same `snake_case` field names; do not rename them in the frontend.
+- **API and snapshot types are generated** by `ts-rs` from the Rust types in `core` ([ADR 0003](adr/0003-rust-backend-wasm-router.md)). They are never written or edited by hand, and they keep the `snake_case` field names of the JSON.
 - The router runs in a Web Worker through the `wasm` package; components do not call it directly.
 - Styling uses Tailwind classes; a `<style>` block only for what Tailwind cannot express (for example SVG details).
 
@@ -597,7 +622,7 @@ These tools enforce most of the conventions above. Run them before every commit 
 | Frontend types   | `npm run check`                                                                   |
 | Frontend tests   | `npm test`                                                                        |
 
-Lints at the top of every crate root (`lib.rs` / `main.rs`), after the file doc comment:
+The repository does not have these lints and `rustfmt.toml` yet; they are added together with the first Phase 1 code. From then on, every crate root (`lib.rs` / `main.rs`) MUST start with these lints, after the file doc comment:
 
 ```rust
 #![warn(missing_docs)]
@@ -610,7 +635,7 @@ Lints at the top of every crate root (`lib.rs` / `main.rs`), after the file doc 
 
 Because CI runs `clippy` with `-D warnings`, these warnings fail the build. Test modules allow `unwrap()` with `#[allow(clippy::unwrap_used)]` on `mod tests`.
 
-And a `rustfmt.toml` at the repository root:
+And a `rustfmt.toml` at the repository root. `max_width = 100` is the `rustfmt` default, but stating it keeps the limit visible:
 
 ```toml
 edition = "2024"

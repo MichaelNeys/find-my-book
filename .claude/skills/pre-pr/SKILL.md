@@ -18,8 +18,8 @@ Run at the repository root, inside the containers, and keep the result of each:
 
 ```sh
 docker compose run --rm backend cargo fmt --all --check
-docker compose run --rm backend cargo clippy --workspace --all-targets --locked -- -D warnings
-docker compose run --rm backend cargo test --workspace --locked
+docker compose run --rm backend cargo clippy --workspace --all-targets -- -D warnings
+docker compose run --rm backend cargo test --workspace
 docker compose run --rm frontend npm run lint
 docker compose run --rm frontend npm run check
 docker compose run --rm frontend npm test

@@ -56,7 +56,7 @@ Do not run the checks if you were given their results. Otherwise run them inside
 
 ```sh
 docker compose run --rm backend cargo fmt --all --check
-docker compose run --rm backend cargo clippy --workspace --all-targets --locked -- -D warnings
+docker compose run --rm backend cargo clippy --workspace --all-targets -- -D warnings
 docker compose run --rm frontend npm run lint
 docker compose run --rm frontend npm run check
 ```
