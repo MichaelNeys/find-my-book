@@ -2,7 +2,7 @@
 A short description of what this PR changes and why.
 
 ## Related
-- Roadmap phase: <e.g. Phase 0, or N/A>
+- Roadmap phase ID: <e.g. P0, or N/A>
 - Issue: <e.g. Fixes #12, or N/A>
 
 ## Type of change
