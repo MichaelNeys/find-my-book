@@ -10,18 +10,13 @@
 #![warn(clippy::unwrap_used)]
 #![deny(unsafe_code)]
 
+mod api;
 mod database;
 
 use std::env::{self, VarError};
 use std::net::{Ipv4Addr, SocketAddr};
 
 use anyhow::Context;
-use axum::extract::State;
-use axum::http::StatusCode;
-use axum::routing::get;
-use axum::{Json, Router};
-use serde::Serialize;
-use sqlx::SqlitePool;
 use tracing_subscriber::EnvFilter;
 
 /// Port the server listens on when `PORT` is not set.
@@ -30,69 +25,30 @@ const DEFAULT_PORT: u16 = 8080;
 const DEFAULT_DATABASE_URL: &str = "sqlite:data/fmx.sqlite";
 /// Log filter used when `RUST_LOG` is not set.
 const DEFAULT_LOG_FILTER: &str = "info";
-/// Cheapest query that proves the database answers.
-const HEALTH_QUERY: &str = "SELECT 1";
 
-/// Whether the server can do its work.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum HealthStatus {
-    /// The server and the database work.
-    Ok,
-    /// The server runs, but the database does not answer.
-    DatabaseUnavailable,
-}
-
-/// Body of the health endpoint.
-#[derive(Debug, Serialize)]
-struct Health {
-    /// Whether the server can do its work.
-    status: HealthStatus,
-    /// Version of the server.
-    version: &'static str,
-}
-
-/// Reports whether the server is running and can reach the database.
+/// Turns the result of reading an environment variable into an optional value.
 ///
 /// # Arguments
 ///
-/// * `pool` - The database.
+/// * `name` - The name of the variable, for the error message.
+/// * `value` - What [`env::var`] returned for it.
 ///
 /// # Returns
 ///
-/// `200 OK` with status `ok`, or `503 Service Unavailable` with status
-/// `database_unavailable` when the database does not answer.
-async fn health(State(pool): State<SqlitePool>) -> (StatusCode, Json<Health>) {
-    let (code, status) = match sqlx::query(HEALTH_QUERY).execute(&pool).await {
-        Ok(_) => (StatusCode::OK, HealthStatus::Ok),
-        Err(error) => {
-            tracing::error!("health check cannot reach the database: {error}");
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                HealthStatus::DatabaseUnavailable,
-            )
+/// The value, or `None` when the variable is not set.
+///
+/// # Errors
+///
+/// Returns an error if the variable is set but is not valid Unicode, so a
+/// broken value is reported instead of silently replaced by the default.
+fn optional_value(name: &str, value: Result<String, VarError>) -> anyhow::Result<Option<String>> {
+    match value {
+        Ok(value) => Ok(Some(value)),
+        Err(VarError::NotPresent) => Ok(None),
+        Err(VarError::NotUnicode(value)) => {
+            anyhow::bail!("{name} is not valid Unicode: {value:?}")
         }
-    };
-    let body = Health {
-        status,
-        version: env!("CARGO_PKG_VERSION"),
-    };
-    (code, Json(body))
-}
-
-/// Builds the router with every endpoint of the API.
-///
-/// # Arguments
-///
-/// * `pool` - The database the handlers use.
-///
-/// # Returns
-///
-/// The router, ready to be served.
-fn app(pool: SqlitePool) -> Router {
-    Router::new()
-        .route("/api/health", get(health))
-        .with_state(pool)
+    }
 }
 
 /// Reads an environment variable that may be missing.
@@ -107,15 +63,30 @@ fn app(pool: SqlitePool) -> Router {
 ///
 /// # Errors
 ///
-/// Returns an error if the variable is set but is not valid Unicode, so a
-/// broken value is reported instead of silently replaced by the default.
+/// Returns an error if the variable is set but is not valid Unicode.
 fn optional_env(name: &str) -> anyhow::Result<Option<String>> {
-    match env::var(name) {
-        Ok(value) => Ok(Some(value)),
-        Err(VarError::NotPresent) => Ok(None),
-        Err(VarError::NotUnicode(value)) => {
-            anyhow::bail!("{name} is not valid Unicode: {value:?}")
-        }
+    optional_value(name, env::var(name))
+}
+
+/// Determines the port to listen on from the value of `PORT`.
+///
+/// # Arguments
+///
+/// * `value` - The value of `PORT`, or `None` when it is not set.
+///
+/// # Returns
+///
+/// The port in `value`, or [`DEFAULT_PORT`] when it is not set.
+///
+/// # Errors
+///
+/// Returns an error if `value` is not a number from 0 to 65535.
+fn port_from(value: Option<String>) -> anyhow::Result<u16> {
+    match value {
+        Some(value) => value
+            .parse()
+            .with_context(|| format!("invalid PORT {value:?}")),
+        None => Ok(DEFAULT_PORT),
     }
 }
 
@@ -132,12 +103,7 @@ async fn main() -> anyhow::Result<()> {
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG_FILTER));
     tracing_subscriber::fmt().with_env_filter(log_filter).init();
 
-    let port = match optional_env("PORT")? {
-        Some(value) => value
-            .parse()
-            .with_context(|| format!("invalid PORT {value:?}"))?,
-        None => DEFAULT_PORT,
-    };
+    let port = port_from(optional_env("PORT")?)?;
     let database_url =
         optional_env("DATABASE_URL")?.unwrap_or_else(|| DEFAULT_DATABASE_URL.to_owned());
 
@@ -152,7 +118,7 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("cannot listen on {address}"))?;
     tracing::info!("listening on http://{address}");
 
-    axum::serve(listener, app(pool))
+    axum::serve(listener, api::router(pool))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .context("server error")?;
@@ -195,32 +161,52 @@ async fn shutdown_signal() {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use axum::body::Body;
-    use axum::http::Request;
-    use tower::ServiceExt;
-
     use super::*;
 
-    /// Checks that the health endpoint answers 200 when the database works.
-    #[tokio::test]
-    async fn health_returns_ok() {
-        let pool = database::connect("sqlite::memory:").await.unwrap();
-        let request = Request::get("/api/health").body(Body::empty()).unwrap();
+    /// Checks that a missing variable gives `None` instead of an error.
+    #[test]
+    fn optional_value_accepts_missing_variable() {
+        let value = Err(VarError::NotPresent);
 
-        let response = app(pool).oneshot(request).await.unwrap();
+        let result = optional_value("PORT", value).unwrap();
 
-        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(result, None);
     }
 
-    /// Checks that the health endpoint answers 503 when the database is gone.
-    #[tokio::test]
-    async fn health_reports_unavailable_database() {
-        let pool = database::connect("sqlite::memory:").await.unwrap();
-        pool.close().await;
-        let request = Request::get("/api/health").body(Body::empty()).unwrap();
+    /// Checks that a value that is not valid Unicode is reported, not replaced.
+    #[cfg(unix)]
+    #[test]
+    fn optional_value_rejects_non_unicode_value() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let value = Err(VarError::NotUnicode(OsString::from_vec(vec![0xff])));
 
-        let response = app(pool).oneshot(request).await.unwrap();
+        let result = optional_value("PORT", value);
 
-        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(result.is_err());
+    }
+
+    /// Checks that the default port is used when `PORT` is not set.
+    #[test]
+    fn port_from_uses_default_when_missing() {
+        let result = port_from(None).unwrap();
+
+        assert_eq!(result, DEFAULT_PORT);
+    }
+
+    /// Checks that a valid `PORT` is used.
+    #[test]
+    fn port_from_accepts_valid_port() {
+        let result = port_from(Some("9090".to_owned())).unwrap();
+
+        assert_eq!(result, 9090);
+    }
+
+    /// Checks that a `PORT` that is not a port number is rejected.
+    #[test]
+    fn port_from_rejects_invalid_port() {
+        let result = port_from(Some("eighty".to_owned()));
+
+        assert!(result.is_err());
     }
 }

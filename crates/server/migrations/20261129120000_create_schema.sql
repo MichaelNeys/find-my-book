@@ -173,29 +173,51 @@ CREATE TABLE rack_access (
 CREATE INDEX rack_access_node_id ON rack_access (node_id);
 
 CREATE TABLE qr_code (
-    -- Non-guessable code printed on the sticker. The row is never deleted,
-    -- so a code is never reused: when its node goes, the code is retired.
+    -- Non-guessable code printed on the sticker. A code is never reused: the
+    -- row is only removed together with its building (and its stickers), and
+    -- a code that goes out of use is retired instead.
     code TEXT PRIMARY KEY CHECK (code <> ''),
-    -- NULL once the code is retired.
+    -- The building the sticker hangs in; stays known after retirement, so the
+    -- PWA can say the code is no longer valid in that building.
+    building_id INTEGER NOT NULL REFERENCES building (id) ON DELETE CASCADE,
+    -- NULL for a printed sticker that is not assigned yet, and for a retired code.
     node_id INTEGER REFERENCES node (id) ON DELETE SET NULL,
     printed_at TEXT CHECK (printed_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
     -- When the code went out of use; the PWA then says the code is no longer valid.
     retired_at TEXT CHECK (retired_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
-    -- A retired code points to no node, so it can never be assigned again.
+    -- A retired code points to no node.
     CHECK (retired_at IS NULL OR node_id IS NULL)
 ) STRICT;
 
+CREATE INDEX qr_code_building_id ON qr_code (building_id);
 CREATE INDEX qr_code_node_id ON qr_code (node_id);
 
--- Retires a code automatically when its node is deleted. The foreign key
--- first sets node_id to NULL; this trigger then records when.
-CREATE TRIGGER qr_code_retire_on_node_delete
+-- Retires a code when it loses its node: when the node is deleted (the
+-- foreign key sets node_id to NULL) or when the code is unassigned.
+CREATE TRIGGER qr_code_retire_when_unassigned
 AFTER UPDATE OF node_id ON qr_code
-WHEN NEW.node_id IS NULL AND NEW.retired_at IS NULL
+WHEN OLD.node_id IS NOT NULL AND NEW.node_id IS NULL AND NEW.retired_at IS NULL
 BEGIN
     UPDATE qr_code
     SET retired_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
     WHERE code = NEW.code;
+END;
+
+-- A retired code is final: it can never point to a node again.
+CREATE TRIGGER qr_code_keep_retired
+BEFORE UPDATE ON qr_code
+WHEN OLD.retired_at IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'a retired QR code cannot be changed');
+END;
+
+-- A code is only deleted together with its building. During that cascade
+-- the building row is already gone, so the check lets it through.
+CREATE TRIGGER qr_code_keep_rows
+BEFORE DELETE ON qr_code
+WHEN EXISTS (SELECT 1 FROM building WHERE id = OLD.building_id)
+BEGIN
+    SELECT RAISE(ABORT, 'a QR code is never deleted; retire it instead');
 END;
 
 -- Content ------------------------------------------------------------------

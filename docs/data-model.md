@@ -72,7 +72,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | `node` | id, level_id, x, y, kind, label?, connector_id? | Junction, access point, door, stair or elevator stop, entrance |
 | `edge` | id, from_node, to_node, kind, length_m, length_override_m?, width_m, step_count, slope_pct, door_type?, one_way, cost_factor, status | Physical properties; accessibility is derived per profile |
 | `vertical_connector` | id, building_id, kind (stairs/elevator/ramp), name, level_time_s?, wait_time_s? | Groups the nodes of one elevator, stairwell or ramp across levels; `level_time_s` is the time per level (stairs and elevators), `wait_time_s` the average wait (elevators only) |
-| `qr_code` | code (PK), node_id?, printed_at?, retired_at? | A node can have several codes. A code is never reused: when its node is deleted, the row stays with `node_id` empty and `retired_at` set, so the PWA can say the code is no longer valid |
+| `qr_code` | code (PK), building_id, node_id?, printed_at?, retired_at? | A node can have several codes. A code is never reused: when it is unassigned or its node is deleted, the row stays with `node_id` empty and `retired_at` set, so the PWA can say the code is no longer valid in that building. A printed sticker that is not assigned yet has neither a node nor `retired_at` |
 
 `node.kind` is one of: `junction`, `entrance`, `door`, `access_point`, `connector`. A stop of a stairwell, elevator or ramp is a `connector` node with a `connector_id`; the connector says which of the three it is.
 
@@ -127,7 +127,7 @@ The schema itself rejects data that would make a route wrong, so neither the edi
 | Only stairs and elevators have a walking length of their own | `length_override_m` only on `stairs` and `elevator` edges |
 | A connector's stops say which connector they belong to | `connector_id` is set exactly on `connector` nodes; they are deleted with their connector |
 | A published revision says when | `published_at` is set exactly when `status = published` |
-| A QR code is never reused | Deleting its node retires the code (`retired_at`); a retired code cannot point to a node again |
+| A QR code is never reused | Unassigning a code or deleting its node retires it (`retired_at`); triggers refuse any change to a retired code and any delete of a code, except together with its building |
 | The timezone is an IANA name | Only the shape (`Area/City` or `UTC`) is checked in SQL; the server checks the name against the timezone database when a building is saved |
 | References point to existing rows | Foreign keys, enforced on every connection |
 
@@ -139,7 +139,10 @@ Rules that span several rows cannot be expressed as a constraint. They are check
 - a rack's aisle is on the rack's own level;
 - an access point's node is on the rack's level;
 - both nodes of an edge are in the same building; a `stairs`, `elevator` or cross-level `ramp` edge connects nodes on different levels, every other edge nodes on one level;
+- a `stairs` or `elevator` edge connects two connector nodes of **one** connector of the same kind, so its `level_time_s` and `wait_time_s` are known;
 - a connector node is in the same building as its connector;
+- an access point's node has `kind = access_point`;
+- a QR code's node is in the code's building;
 - the edges of a closure are on the closure's level.
 
 ## Floors and mezzanines

@@ -162,22 +162,80 @@ mod tests {
         pool
     }
 
-    /// Returns an empty folder for one test, in the system's temporary folder.
+    /// An empty folder for one test that is removed again when the test ends.
+    struct TemporaryFolder {
+        /// The path of the folder.
+        path: PathBuf,
+    }
+
+    impl TemporaryFolder {
+        /// Creates an empty folder in the system's temporary folder.
+        ///
+        /// # Arguments
+        ///
+        /// * `test_name` - The name of the test, which keeps folders apart.
+        ///
+        /// # Returns
+        ///
+        /// The folder; it exists and is empty.
+        fn new(test_name: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("fmx-{}-{test_name}", std::process::id()));
+            if path.exists() {
+                std::fs::remove_dir_all(&path).unwrap();
+            }
+            std::fs::create_dir_all(&path).unwrap();
+            Self { path }
+        }
+    }
+
+    impl Drop for TemporaryFolder {
+        /// Removes the folder, also when the test failed.
+        ///
+        /// # Panics
+        ///
+        /// Panics if the folder cannot be removed after a passing test. After a
+        /// failing test it does not panic again, because a second panic would
+        /// abort the test run; the next run clears the folder instead.
+        fn drop(&mut self) {
+            match std::fs::remove_dir_all(&self.path) {
+                Ok(()) => {}
+                Err(_) if std::thread::panicking() => {}
+                Err(error) => panic!("cannot remove {}: {error}", self.path.display()),
+            }
+        }
+    }
+
+    /// Returns whether a query was stopped by a trigger with the given message.
     ///
     /// # Arguments
     ///
-    /// * `test_name` - The name of the test, which keeps folders apart.
+    /// * `result` - The result of a query.
+    /// * `message` - Part of the message the trigger raises.
     ///
     /// # Returns
     ///
-    /// The path of the folder; it exists and is empty.
-    fn empty_temporary_folder(test_name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("fmx-{}-{test_name}", std::process::id()));
-        if folder.exists() {
-            std::fs::remove_dir_all(&folder).unwrap();
+    /// `true` if the query failed with that message.
+    fn is_refused_by_trigger<T>(result: &Result<T, sqlx::Error>, message: &str) -> bool {
+        match result {
+            Err(sqlx::Error::Database(error)) => error.message().contains(message),
+            _ => false,
         }
-        std::fs::create_dir_all(&folder).unwrap();
-        folder
+    }
+
+    /// Adds a QR code in building 1, assigned to a node.
+    ///
+    /// # Arguments
+    ///
+    /// * `pool` - The database.
+    /// * `code` - The code on the sticker.
+    /// * `node_id` - The node the code points to.
+    async fn insert_qr_code(pool: &SqlitePool, code: &str, node_id: i64) {
+        sqlx::query("INSERT INTO qr_code (code, building_id, node_id) VALUES (?, 1, ?)")
+            .bind(code)
+            .bind(node_id)
+            .execute(pool)
+            .await
+            .unwrap();
     }
 
     /// Adds building 1 to tenant 1, with levels at the given ordinals.
@@ -319,31 +377,29 @@ mod tests {
     /// Checks that a missing folder for the database file is created.
     #[tokio::test]
     async fn connect_creates_missing_folder() {
-        let folder = empty_temporary_folder("creates-folder");
-        let file = folder.join("nested").join("fmx.sqlite");
+        let folder = TemporaryFolder::new("creates-folder");
+        let file = folder.path.join("nested").join("fmx.sqlite");
 
         let pool = connect(&format!("sqlite:{}", file.display()))
             .await
             .unwrap();
 
-        assert!(file.exists());
         pool.close().await;
-        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(file.exists());
     }
 
     /// Checks that a folder that cannot be created gives `CreateFolder`.
     #[tokio::test]
     async fn connect_reports_folder_that_cannot_be_created() {
-        let folder = empty_temporary_folder("blocked-folder");
+        let folder = TemporaryFolder::new("blocked-folder");
         // A file where the folder should be makes `create_dir_all` fail.
-        let blocking_file = folder.join("data");
+        let blocking_file = folder.path.join("data");
         std::fs::write(&blocking_file, "").unwrap();
         let url = format!("sqlite:{}", blocking_file.join("fmx.sqlite").display());
 
         let result = connect(&url).await;
 
         assert!(matches!(result, Err(DatabaseError::CreateFolder { .. })));
-        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     /// Checks that a bare file name needs no folder and is accepted.
@@ -356,16 +412,24 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    /// Checks which URLs are recognised as in-memory databases.
+    /// Checks that both ways to ask for an in-memory database are recognised.
     #[test]
-    fn is_in_memory_recognises_memory_urls() {
+    fn is_in_memory_accepts_memory_urls() {
         let memory_urls = ["sqlite::memory:", "sqlite:test?mode=memory"];
-        let file_url = "sqlite:data/fmx.sqlite";
 
         let results: Vec<bool> = memory_urls.iter().map(|url| is_in_memory(url)).collect();
 
         assert_eq!(results, [true, true]);
-        assert!(!is_in_memory(file_url));
+    }
+
+    /// Checks that a database file is not mistaken for an in-memory database.
+    #[test]
+    fn is_in_memory_rejects_file_url() {
+        let file_url = "sqlite:data/fmx.sqlite";
+
+        let result = is_in_memory(file_url);
+
+        assert!(!result);
     }
 
     /// Checks that the migrations leave a fresh database without tenants.
@@ -565,11 +629,7 @@ mod tests {
         let pool = memory_database().await;
         let level_id = insert_building(&pool, &[0.0]).await;
         let (node_id, _) = insert_two_nodes(&pool, level_id).await;
-        sqlx::query("INSERT INTO qr_code (code, node_id) VALUES ('x7k2', ?)")
-            .bind(node_id)
-            .execute(&pool)
-            .await
-            .unwrap();
+        insert_qr_code(&pool, "x7k2", node_id).await;
 
         sqlx::query("DELETE FROM level WHERE id = ?")
             .bind(level_id)
@@ -593,14 +653,97 @@ mod tests {
         let level_id = insert_building(&pool, &[0.0]).await;
         let (node_id, _) = insert_two_nodes(&pool, level_id).await;
 
+        let result = sqlx::query(
+            "INSERT INTO qr_code (code, building_id, node_id, retired_at) \
+             VALUES ('x7k2', 1, ?, ?)",
+        )
+        .bind(node_id)
+        .bind(START)
+        .execute(&pool)
+        .await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that unassigning a code by hand retires it as well.
+    #[tokio::test]
+    async fn qr_code_unassign_retires_code() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+        let (node_id, _) = insert_two_nodes(&pool, level_id).await;
+        insert_qr_code(&pool, "x7k2", node_id).await;
+
+        sqlx::query("UPDATE qr_code SET node_id = NULL WHERE code = 'x7k2'")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let retired_at: Option<String> =
+            sqlx::query_scalar("SELECT retired_at FROM qr_code WHERE code = 'x7k2'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(retired_at.is_some());
+    }
+
+    /// Checks that a retired code cannot be brought back into use.
+    #[tokio::test]
+    async fn qr_code_rejects_reassigning_retired_code() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+        let (first_node_id, second_node_id) = insert_two_nodes(&pool, level_id).await;
+        insert_qr_code(&pool, "x7k2", first_node_id).await;
+        sqlx::query("DELETE FROM node WHERE id = ?")
+            .bind(first_node_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+
         let result =
-            sqlx::query("INSERT INTO qr_code (code, node_id, retired_at) VALUES ('x7k2', ?, ?)")
-                .bind(node_id)
-                .bind(START)
+            sqlx::query("UPDATE qr_code SET node_id = ?, retired_at = NULL WHERE code = 'x7k2'")
+                .bind(second_node_id)
                 .execute(&pool)
                 .await;
 
-        assert!(is_constraint_violation(&result));
+        assert!(is_refused_by_trigger(
+            &result,
+            "retired QR code cannot be changed"
+        ));
+    }
+
+    /// Checks that a code cannot be deleted on its own, so it can never be inserted again.
+    #[tokio::test]
+    async fn qr_code_rejects_delete() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+        let (node_id, _) = insert_two_nodes(&pool, level_id).await;
+        insert_qr_code(&pool, "x7k2", node_id).await;
+
+        let result = sqlx::query("DELETE FROM qr_code WHERE code = 'x7k2'")
+            .execute(&pool)
+            .await;
+
+        assert!(is_refused_by_trigger(&result, "QR code is never deleted"));
+    }
+
+    /// Checks that deleting a building takes its QR codes with it.
+    #[tokio::test]
+    async fn building_delete_removes_qr_codes() {
+        let pool = memory_database().await;
+        let level_id = insert_building(&pool, &[0.0]).await;
+        let (node_id, _) = insert_two_nodes(&pool, level_id).await;
+        insert_qr_code(&pool, "x7k2", node_id).await;
+
+        sqlx::query("DELETE FROM building WHERE id = 1")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let codes: i64 = sqlx::query_scalar("SELECT count(*) FROM qr_code")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(codes, 0);
     }
 
     /// Checks that a change to a placement refreshes its `updated_at`.

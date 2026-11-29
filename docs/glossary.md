@@ -29,7 +29,7 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | Walking speed | `route_profile.walking_speed_m_s` | Speed in m/s on corridors, steps and ramps for a profile |
 | Closure | `closure` | Temporarily unusable edges or zones (works, exhibition) |
 | Closed edge | `closure_edge` | One edge that a closure blocks |
-| Retired QR code | `qr_code` with `retired_at` | A code whose node was deleted; kept so it is never reused |
+| Retired QR code | `qr_code` with `retired_at` | A code that was unassigned or whose node was deleted; kept, and never changed again, so it is never reused |
 | Draft, plan version | `plan_revision`, `plan_version` | Unpublished change to the floor plan, and the number of the published version |
 | Snapshot | — | JSON export of graph + floor plan of a building, for offline use |
 | Coarse navigation | — | Location as a hierarchy (Floor 2 › Aisle K › Rack K01), without the graph |
