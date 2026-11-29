@@ -87,6 +87,8 @@ Works without the graph, straight from the location hierarchy: *Building B › F
 
 Check per profile that every rack is reachable via at least one access point from every QR node. For a connected graph without one-way edges, a single Dijkstra from one entrance suffices; with `one_way` edges a search on the reversed graph is also needed. The editor shows unreachable racks in red.
 
+Publish also checks the rules that span several rows and that the schema cannot enforce ([data model](data-model.md#constraints-in-the-schema)): the aisle and access points of a rack are on its level, both nodes of an edge are in one building, vertical edges connect different levels and other edges one level, connector nodes are in their connector's building, and the edges of a closure are on its level. A plan that breaks one of them cannot be published.
+
 ## Crate interface (sketch)
 
 ```rust

@@ -6,6 +6,7 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | --- | --- | --- |
 | Organisation | `tenant` | Customer of the SaaS platform; sees only its own buildings |
 | Building | `building` | Unit of publishing and of the offline snapshot |
+| Timezone | `building.timezone` | IANA name of the building's timezone (`Europe/Brussels`); times are stored in UTC and shown in this timezone |
 | Floor, level | `level` | One plane with its own outline; also a mezzanine |
 | Ordinal | `ordinal` | Decimal sort and uniqueness key of a level (e.g. 3.5) |
 | Aisle | `aisle` | Walkway with racks on one or both sides, with a code ("K"); every rack along it is numbered K01, K02, … |
@@ -14,7 +15,8 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | Access point | `rack_access` | Spot in the aisle where you stand in front of a rack; points to a node |
 | Item, book | `item` | What is being searched for: book, product, artwork |
 | Placement | `placement` | Where an item is, possibly temporarily |
-| Node | `node` | Point in the walking graph: junction, door, access point, stair or elevator stop |
+| Node | `node` | Point in the walking graph: junction, entrance, door, access point or connector node |
+| Connector node | `node` with `kind = connector` | A stop of a stairwell, elevator or ramp on one level; `connector_id` says which |
 | Edge | `edge` | Connection between two nodes with physical properties |
 | Corridor, aisle | `edge` with `kind = corridor` | Ordinary walkable connection |
 | Step | `edge` with `kind = step` | Small step(s) within one floor |
@@ -22,8 +24,12 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | Ramp | `edge` with `kind = ramp` | Sloped connection, within or between levels |
 | Elevator | `edge` with `kind = elevator` | Connection between the stops of one elevator |
 | Vertical connector | `vertical_connector` | Groups the nodes of one stairwell, elevator or ramp across levels |
+| Time per level, waiting time | `level_time_s`, `wait_time_s` | Cost of a vertical connector: seconds to climb or ride one level, and the average wait for an elevator |
 | Route profile | `route_profile` | Rules that exclude or weight edges (default, wheelchair, step-free) |
+| Walking speed | `route_profile.walking_speed_m_s` | Speed in m/s on corridors, steps and ramps for a profile |
 | Closure | `closure` | Temporarily unusable edges or zones (works, exhibition) |
+| Closed edge | `closure_edge` | One edge that a closure blocks |
+| Retired QR code | `qr_code` with `retired_at` | A code whose node was deleted; kept so it is never reused |
 | Draft, plan version | `plan_revision`, `plan_version` | Unpublished change to the floor plan, and the number of the published version |
 | Snapshot | — | JSON export of graph + floor plan of a building, for offline use |
 | Coarse navigation | — | Location as a hierarchy (Floor 2 › Aisle K › Rack K01), without the graph |

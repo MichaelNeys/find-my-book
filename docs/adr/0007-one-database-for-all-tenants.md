@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-29
+- Replaces: the "one SQLite file per tenant" part of [0006](0006-generic-schema-tenant-labels.md)
 
 ## Context
 

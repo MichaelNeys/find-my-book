@@ -12,7 +12,8 @@
 
 mod database;
 
-use std::net::SocketAddr;
+use std::env::{self, VarError};
+use std::net::{Ipv4Addr, SocketAddr};
 
 use anyhow::Context;
 use axum::extract::State;
@@ -29,12 +30,24 @@ const DEFAULT_PORT: u16 = 8080;
 const DEFAULT_DATABASE_URL: &str = "sqlite:data/fmx.sqlite";
 /// Log filter used when `RUST_LOG` is not set.
 const DEFAULT_LOG_FILTER: &str = "info";
+/// Cheapest query that proves the database answers.
+const HEALTH_QUERY: &str = "SELECT 1";
+
+/// Whether the server can do its work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum HealthStatus {
+    /// The server and the database work.
+    Ok,
+    /// The server runs, but the database does not answer.
+    DatabaseUnavailable,
+}
 
 /// Body of the health endpoint.
 #[derive(Debug, Serialize)]
 struct Health {
-    /// `ok` when the server and the database work, `database_unavailable` otherwise.
-    status: &'static str,
+    /// Whether the server can do its work.
+    status: HealthStatus,
     /// Version of the server.
     version: &'static str,
 }
@@ -50,11 +63,14 @@ struct Health {
 /// `200 OK` with status `ok`, or `503 Service Unavailable` with status
 /// `database_unavailable` when the database does not answer.
 async fn health(State(pool): State<SqlitePool>) -> (StatusCode, Json<Health>) {
-    let (code, status) = match sqlx::query("SELECT 1").execute(&pool).await {
-        Ok(_) => (StatusCode::OK, "ok"),
+    let (code, status) = match sqlx::query(HEALTH_QUERY).execute(&pool).await {
+        Ok(_) => (StatusCode::OK, HealthStatus::Ok),
         Err(error) => {
             tracing::error!("health check cannot reach the database: {error}");
-            (StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                HealthStatus::DatabaseUnavailable,
+            )
         }
     };
     let body = Health {
@@ -79,33 +95,58 @@ fn app(pool: SqlitePool) -> Router {
         .with_state(pool)
 }
 
+/// Reads an environment variable that may be missing.
+///
+/// # Arguments
+///
+/// * `name` - The name of the variable.
+///
+/// # Returns
+///
+/// The value, or `None` when the variable is not set.
+///
+/// # Errors
+///
+/// Returns an error if the variable is set but is not valid Unicode, so a
+/// broken value is reported instead of silently replaced by the default.
+fn optional_env(name: &str) -> anyhow::Result<Option<String>> {
+    match env::var(name) {
+        Ok(value) => Ok(Some(value)),
+        Err(VarError::NotPresent) => Ok(None),
+        Err(VarError::NotUnicode(value)) => {
+            anyhow::bail!("{name} is not valid Unicode: {value:?}")
+        }
+    }
+}
+
 /// Starts the server and runs it until Ctrl-C or SIGTERM.
 ///
 /// # Errors
 ///
-/// Returns an error if `PORT` is not a valid port, the database cannot be
-/// opened or migrated, the port cannot be bound, or serving fails.
+/// Returns an error if `PORT` or `DATABASE_URL` is set but not valid, the
+/// database cannot be opened or migrated, the port cannot be bound, or
+/// serving fails.
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let log_filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG_FILTER));
     tracing_subscriber::fmt().with_env_filter(log_filter).init();
 
-    let port = match std::env::var("PORT") {
-        Ok(value) => value
+    let port = match optional_env("PORT")? {
+        Some(value) => value
             .parse()
             .with_context(|| format!("invalid PORT {value:?}"))?,
-        Err(_) => DEFAULT_PORT,
+        None => DEFAULT_PORT,
     };
     let database_url =
-        std::env::var("DATABASE_URL").unwrap_or_else(|_| DEFAULT_DATABASE_URL.to_owned());
+        optional_env("DATABASE_URL")?.unwrap_or_else(|| DEFAULT_DATABASE_URL.to_owned());
 
     let pool = database::connect(&database_url)
         .await
         .with_context(|| format!("cannot open database {database_url:?}"))?;
     tracing::info!("database {database_url} is up to date");
 
-    let address = SocketAddr::from(([0, 0, 0, 0], port));
+    let address = SocketAddr::from((Ipv4Addr::UNSPECIFIED, port));
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .with_context(|| format!("cannot listen on {address}"))?;
@@ -169,5 +210,17 @@ mod tests {
         let response = app(pool).oneshot(request).await.unwrap();
 
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    /// Checks that the health endpoint answers 503 when the database is gone.
+    #[tokio::test]
+    async fn health_reports_unavailable_database() {
+        let pool = database::connect("sqlite::memory:").await.unwrap();
+        pool.close().await;
+        let request = Request::get("/api/health").body(Body::empty()).unwrap();
+
+        let response = app(pool).oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 }

@@ -59,7 +59,7 @@ The solution is fully web-based and generic enough for other complex indoor envi
 | Process changes automatically | Draft/publish with a version number, closures as a filter, content as a plain update. See [changes](changes-and-scaling.md). |
 | Fully web-based | SvelteKit PWA, offline via snapshot and WebAssembly. See [architecture](architecture.md). |
 | Generic, not library-only | Generic table names, per-tenant labels, second demo (warehouse), optional IMDF export. See [ADR 0006](adr/0006-generic-schema-tenant-labels.md). |
-| SaaS | Multi-tenant with `tenant`, one SQLite file per tenant. See [architecture](architecture.md#multi-tenancy). |
+| SaaS | Multi-tenant with `tenant`, one SQLite database for all tenants ([ADR 0007](adr/0007-one-database-for-all-tenants.md)). See [architecture](architecture.md#multi-tenancy). |
 
 ## Scope
 

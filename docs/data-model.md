@@ -61,7 +61,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | --- | --- | --- |
 | `aisle` | id, level_id, code ("K"), width_m | Aisle with racks on one or both sides; the letter in every rack code along it; basis for the aisle generator |
 | `rack` | id, level_id, aisle_id?, code ("K01"), kind, group_id?, x, y, width_m, depth_m, rotation_deg, valid_from?, valid_to? | Shape, position and kind; `UNIQUE(level_id, code)` so floor + rack code identifies one rack; `aisle_id` is the aisle the rack is reached from, empty for standalone tables and displays; `group_id` links two back-to-back racks (in neighbouring aisles); time window for temporary displays |
-| `rack_access` | id, rack_id, node_id, label | Access points: where you stand in front of the rack; exactly one for an ordinary rack, one per free side (2–4) for a table or display |
+| `rack_access` | id, rack_id, node_id, label? | Access points: where you stand in front of the rack; exactly one for an ordinary rack, one per free side (2–4) for a table or display |
 
 `rack.kind` is one of: `rack`, `head_rack`, `table`, `display_case`.
 
@@ -70,9 +70,9 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | Table | Key fields | Purpose |
 | --- | --- | --- |
 | `node` | id, level_id, x, y, kind, label?, connector_id? | Junction, access point, door, stair or elevator stop, entrance |
-| `edge` | id, from_node, to_node, kind, length_m, length_override_m?, width_m, step_count, slope_pct, door_type, one_way, cost_factor, status | Physical properties; accessibility is derived per profile |
+| `edge` | id, from_node, to_node, kind, length_m, length_override_m?, width_m, step_count, slope_pct, door_type?, one_way, cost_factor, status | Physical properties; accessibility is derived per profile |
 | `vertical_connector` | id, building_id, kind (stairs/elevator/ramp), name, level_time_s?, wait_time_s? | Groups the nodes of one elevator, stairwell or ramp across levels; `level_time_s` is the time per level (stairs and elevators), `wait_time_s` the average wait (elevators only) |
-| `qr_code` | code (PK), node_id, printed_at | A node can have several codes; a code is never reused |
+| `qr_code` | code (PK), node_id?, printed_at?, retired_at? | A node can have several codes. A code is never reused: when its node is deleted, the row stays with `node_id` empty and `retired_at` set, so the PWA can say the code is no longer valid |
 
 `node.kind` is one of: `junction`, `entrance`, `door`, `access_point`, `connector`. A stop of a stairwell, elevator or ramp is a `connector` node with a `connector_id`; the connector says which of the three it is.
 
@@ -83,7 +83,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | Table | Key fields | Purpose |
 | --- | --- | --- |
 | `item` | id, tenant_id, type, title, external_id? (e.g. ISBN), meta (JSON) | Generic: book, product, artwork |
-| `placement` | id, item_id, rack_id, copies, valid_from?, valid_to? | Where an item is; with a time window, a temporary placement that overrides the permanent one while it lasts |
+| `placement` | id, item_id, rack_id, copies, valid_from?, valid_to?, updated_at | Where an item is; with a time window, a temporary placement that overrides the permanent one while it lasts; `updated_at` is kept current by the database, so clients fetch only what changed |
 
 ### Administration
 
@@ -92,7 +92,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct?, min_width_m?, elevator_penalty_s, walking_speed_m_s | Default, wheelchair, step-free; thresholds and walking speed per organisation |
 | `closure` | id, level_id, polygon?, reason, valid_from, valid_to | Works, temporary exhibition |
 | `closure_edge` | closure_id, edge_id | The edges a closure blocks: listed by hand, or flagged when an exhibition polygon is published |
-| `plan_revision` | id, building_id, version, status (draft/published), author, published_at | Version control of the floor plan |
+| `plan_revision` | id, building_id, version, status (draft/published), author, published_at? | Version control of the floor plan |
 
 ## Design rules
 
@@ -121,9 +121,26 @@ The schema itself rejects data that would make a route wrong, so neither the edi
 | Stairs and elevators have a cost per level; only elevators have a wait | `level_time_s` and `wait_time_s` checked against `vertical_connector.kind` |
 | A time window ends after it starts | `valid_to > valid_from` |
 | Times are UTC | Checked against the pattern `YYYY-MM-DDTHH:MM:SSZ` |
+| An aisle letter, a profile name, an external ID and a plan version are unique where they are looked up | `UNIQUE(level_id, code)` on `aisle`, `UNIQUE(tenant_id, name)` on `route_profile`, `UNIQUE(tenant_id, external_id)` on `item`, `UNIQUE(building_id, version)` on `plan_revision` |
+| A rack has each access point once | `UNIQUE(rack_id, node_id)` on `rack_access` |
+| An edge connects two different nodes | `from_node <> to_node` |
+| Only stairs and elevators have a walking length of their own | `length_override_m` only on `stairs` and `elevator` edges |
+| A connector's stops say which connector they belong to | `connector_id` is set exactly on `connector` nodes; they are deleted with their connector |
+| A published revision says when | `published_at` is set exactly when `status = published` |
+| A QR code is never reused | Deleting its node retires the code (`retired_at`); a retired code cannot point to a node again |
+| The timezone is an IANA name | Only the shape (`Area/City` or `UTC`) is checked in SQL; the server checks the name against the timezone database when a building is saved |
 | References point to existing rows | Foreign keys, enforced on every connection |
 
-Enum columns only accept their listed values, and tables are `STRICT`, so a value of the wrong type is rejected too. Rules that span several rows (the nodes of a `stairs` edge are on different levels, every rack is reachable) are checked by the validation on publish ([routing](routing.md#validation-on-publish)).
+Enum columns only accept their listed values, and tables are `STRICT`, so a value of the wrong type is rejected too.
+
+Rules that span several rows cannot be expressed as a constraint. They are checked by the validation on publish ([routing](routing.md#validation-on-publish)), except the tenant rule for placements, which the server checks whenever it writes one, because placements change without a publish:
+
+- a placement links an item and a rack of the **same tenant**;
+- a rack's aisle is on the rack's own level;
+- an access point's node is on the rack's level;
+- both nodes of an edge are in the same building; a `stairs`, `elevator` or cross-level `ramp` edge connects nodes on different levels, every other edge nodes on one level;
+- a connector node is in the same building as its connector;
+- the edges of a closure are on the closure's level.
 
 ## Floors and mezzanines
 

@@ -39,7 +39,7 @@ The rationale for each decision is in [docs/adr/](docs/adr/).
 | --- | --- |
 | Backend | Rust, [Axum](https://github.com/tokio-rs/axum), `sqlx` |
 | Router | Own Rust crate `routing`, also compiled to WebAssembly for the PWA |
-| Database | SQLite (WAL mode), one file per tenant |
+| Database | SQLite (WAL mode), one database for all tenants ([ADR 0007](docs/adr/0007-one-database-for-all-tenants.md)) |
 | Frontend | SvelteKit + Tailwind CSS, PWA with service worker |
 | Map and editor | SVG via Svelte components |
 | Offline | JSON snapshot in IndexedDB; catalogue optionally as SQLite-WASM in OPFS |

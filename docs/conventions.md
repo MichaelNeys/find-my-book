@@ -622,7 +622,7 @@ These tools enforce most of the conventions above. Run them before every commit 
 | Frontend types   | `npm run check`                                                                   |
 | Frontend tests   | `npm test`                                                                        |
 
-The repository does not have these lints and `rustfmt.toml` yet; they are added together with the first Phase 1 code. From then on, every crate root (`lib.rs` / `main.rs`) MUST start with these lints, after the file doc comment:
+Every crate root (`lib.rs` / `main.rs`) MUST start with these lints, after the file doc comment:
 
 ```rust
 #![warn(missing_docs)]

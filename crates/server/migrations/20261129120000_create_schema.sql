@@ -123,7 +123,8 @@ CREATE TABLE node (
     -- connector says which of the three it is.
     kind TEXT NOT NULL CHECK (kind IN ('junction', 'entrance', 'door', 'access_point', 'connector')),
     label TEXT,
-    connector_id INTEGER REFERENCES vertical_connector (id) ON DELETE SET NULL,
+    -- A connector's stops are removed with it (and their edges with them).
+    connector_id INTEGER REFERENCES vertical_connector (id) ON DELETE CASCADE,
     CHECK ((kind = 'connector') = (connector_id IS NOT NULL))
 ) STRICT;
 
@@ -172,14 +173,30 @@ CREATE TABLE rack_access (
 CREATE INDEX rack_access_node_id ON rack_access (node_id);
 
 CREATE TABLE qr_code (
-    -- Non-guessable code printed on the sticker; never reused, so the node
-    -- cannot be deleted while a code points to it.
+    -- Non-guessable code printed on the sticker. The row is never deleted,
+    -- so a code is never reused: when its node goes, the code is retired.
     code TEXT PRIMARY KEY CHECK (code <> ''),
-    node_id INTEGER NOT NULL REFERENCES node (id) ON DELETE RESTRICT,
-    printed_at TEXT CHECK (printed_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z')
+    -- NULL once the code is retired.
+    node_id INTEGER REFERENCES node (id) ON DELETE SET NULL,
+    printed_at TEXT CHECK (printed_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    -- When the code went out of use; the PWA then says the code is no longer valid.
+    retired_at TEXT CHECK (retired_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    -- A retired code points to no node, so it can never be assigned again.
+    CHECK (retired_at IS NULL OR node_id IS NULL)
 ) STRICT;
 
 CREATE INDEX qr_code_node_id ON qr_code (node_id);
+
+-- Retires a code automatically when its node is deleted. The foreign key
+-- first sets node_id to NULL; this trigger then records when.
+CREATE TRIGGER qr_code_retire_on_node_delete
+AFTER UPDATE OF node_id ON qr_code
+WHEN NEW.node_id IS NULL AND NEW.retired_at IS NULL
+BEGIN
+    UPDATE qr_code
+    SET retired_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+    WHERE code = NEW.code;
+END;
 
 -- Content ------------------------------------------------------------------
 
@@ -204,11 +221,25 @@ CREATE TABLE placement (
     -- one while it lasts.
     valid_from TEXT CHECK (valid_from GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
     valid_to TEXT CHECK (valid_to GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    -- Last change, so clients can fetch only what changed (changes-and-scaling.md).
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
     CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from)
 ) STRICT;
 
 CREATE INDEX placement_item_id ON placement (item_id);
 CREATE INDEX placement_rack_id ON placement (rack_id);
+CREATE INDEX placement_updated_at ON placement (updated_at);
+
+-- Keeps updated_at current on every change. The trigger's own UPDATE does
+-- not fire it again, because recursive triggers are off by default.
+CREATE TRIGGER placement_touch_updated_at
+AFTER UPDATE ON placement
+BEGIN
+    UPDATE placement
+    SET updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+    WHERE id = NEW.id;
+END;
 
 -- Administration -----------------------------------------------------------
 
