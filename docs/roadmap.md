@@ -16,7 +16,7 @@ Build the router on test data first, then the editor: that shows early whether t
 ### Phase 1: Data model and test building
 
 - [x] Schema and migrations
-- [ ] Small hand-made test building as a fixture (`fixtures/test-building.json`): 3 floors, a 3.5 mezzanine, stairs and an elevator
+- [x] Small hand-made test building as a fixture (`fixtures/test-building.json`): 3 floors, a 3.5 mezzanine, stairs and an elevator
 - [ ] `seed` binary that loads a fixture into the database
 
 *Done when:* the schema enforces the constraints (unique ordinal, stairs never wheelchair accessible).

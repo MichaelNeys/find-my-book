@@ -103,6 +103,24 @@ Offline operation does not depend on the server database. The PWA receives a **s
 
 Browser storage can be evicted when space runs low or after long inactivity. The PWA must always detect an empty or stale snapshot and fetch it again.
 
+### Snapshot format
+
+The snapshot is one JSON document per building, defined by the `Snapshot` type in `core` (`crates/core/src/snapshot.rs`). The same format is used three ways: the server publishes it, the PWA routes on it offline, and the hand-made test buildings in `fixtures/` are written in it ([development: test data](development.md#test-data)).
+
+**Keys.** Objects in a snapshot refer to each other by a **key**: an opaque text that is unique per kind within one snapshot. An edge names its two nodes, an access point its rack and node, a placement its item and rack.
+
+- In a hand-made fixture, keys are readable (`"f3-k-near"`), so a test building can be written and reviewed by hand. A typo is caught when the snapshot is loaded ("edge f2-lobby-lift refers to unknown node ...") instead of silently connecting the wrong nodes.
+- In a snapshot the server builds from the database, the key is the database ID as text (`"47"`).
+- `seed` keeps track of which key became which database ID while it loads a fixture.
+- The router turns keys into its own dense numbers when it builds the graph; A\* never works with text.
+- Wherever the PWA talks to the server about an object (a route request, a QR code), it uses the same key.
+
+A key is not a code people see. A rack's code (`K01`) is a separate field: it is only unique per level and can change when an aisle is renumbered, so it cannot serve as a key. In Rust a key is a `Key<T>`, so a `Key<Rack>` cannot be passed where a `Key<Node>` is expected.
+
+**What is left out.** The walking length of an edge is not in the snapshot: it follows from the coordinates of its two nodes ([data model](data-model.md#design-rules)), and stairs and elevators can carry a `length_override_m`. Times are UTC in the same format as the database (`2026-11-29T14:00:00Z`).
+
+**Checks on load.** `Snapshot::from_json` rejects unknown fields (so a misspelt field is an error, not ignored), impossible times and ordinals that are not numbers, and then checks that every key is unique, every reference resolves, ordinals are unique, and rack and aisle codes are unique per level. Rules about the graph itself (reachability, the rules across rows) belong to the validation on publish ([routing](routing.md#validation-on-publish)).
+
 ## Technology choices
 
 | Component | Choice | Why |

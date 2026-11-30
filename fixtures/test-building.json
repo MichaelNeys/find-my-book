@@ -1,0 +1,153 @@
+{
+  "building": {"key": "test-library", "name": "Test library", "timezone": "Europe/Brussels", "plan_version": 1},
+  "levels": [
+    {"key": "floor-2", "ordinal": 2, "name": "Floor 2 (entrance)", "elevation_m": 7.0, "outline": [{"x": 0, "y": 0}, {"x": 24, "y": 0}, {"x": 24, "y": 12}, {"x": 0, "y": 12}]},
+    {"key": "floor-3", "ordinal": 3, "name": "Floor 3", "elevation_m": 10.5, "outline": [{"x": 0, "y": 0}, {"x": 24, "y": 0}, {"x": 24, "y": 12}, {"x": 0, "y": 12}]},
+    {"key": "mezzanine", "ordinal": 3.5, "name": "Mezzanine 3½", "elevation_m": 11.3, "outline": [{"x": 0, "y": 8}, {"x": 24, "y": 8}, {"x": 24, "y": 12}, {"x": 0, "y": 12}]},
+    {"key": "floor-4", "ordinal": 4, "name": "Floor 4", "elevation_m": 14.0, "outline": [{"x": 0, "y": 0}, {"x": 24, "y": 0}, {"x": 24, "y": 12}, {"x": 0, "y": 12}]}
+  ],
+  "walls": [
+    {"level": "floor-2", "path": [{"x": 0, "y": 0}, {"x": 24, "y": 0}, {"x": 24, "y": 12}, {"x": 0, "y": 12}, {"x": 0, "y": 0}], "thickness_m": 0.3, "kind": "exterior"}
+  ],
+  "zones": [
+    {"level": "floor-3", "kind": "main_aisle", "polygon": [{"x": 0, "y": 2.4}, {"x": 24, "y": 2.4}, {"x": 24, "y": 3.6}, {"x": 0, "y": 3.6}], "name": "Main aisle"},
+    {"level": "floor-3", "kind": "stairwell", "polygon": [{"x": 21, "y": 9}, {"x": 23, "y": 9}, {"x": 23, "y": 11}, {"x": 21, "y": 11}]}
+  ],
+  "aisles": [
+    {"key": "f3-aisle-k", "level": "floor-3", "code": "K", "width_m": 1.2},
+    {"key": "f3-aisle-l", "level": "floor-3", "code": "L", "width_m": 1.2},
+    {"key": "m-aisle-z", "level": "mezzanine", "code": "Z", "width_m": 1.5},
+    {"key": "f4-aisle-m", "level": "floor-4", "code": "M", "width_m": 1.2}
+  ],
+  "racks": [
+    {"key": "f2-t01", "level": "floor-2", "code": "T01", "kind": "table", "x": 12, "y": 5, "width_m": 1.6, "depth_m": 0.8, "rotation_deg": 0},
+    {"key": "f3-k01", "level": "floor-3", "aisle": "f3-aisle-k", "code": "K01", "kind": "rack", "x": 7.2, "y": 5, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-k02", "level": "floor-3", "aisle": "f3-aisle-k", "code": "K02", "kind": "rack", "x": 7.2, "y": 7, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-k03", "level": "floor-3", "aisle": "f3-aisle-k", "code": "K03", "kind": "rack", "group": 2, "x": 8.8, "y": 7, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-k04", "level": "floor-3", "aisle": "f3-aisle-k", "code": "K04", "kind": "rack", "group": 1, "x": 8.8, "y": 5, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-l01", "level": "floor-3", "aisle": "f3-aisle-l", "code": "L01", "kind": "rack", "group": 1, "x": 9.2, "y": 5, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-l02", "level": "floor-3", "aisle": "f3-aisle-l", "code": "L02", "kind": "rack", "group": 2, "x": 9.2, "y": 7, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-l03", "level": "floor-3", "aisle": "f3-aisle-l", "code": "L03", "kind": "rack", "x": 10.8, "y": 7, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-l04", "level": "floor-3", "aisle": "f3-aisle-l", "code": "L04", "kind": "rack", "x": 10.8, "y": 5, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f3-h01", "level": "floor-3", "code": "H01", "kind": "head_rack", "x": 9, "y": 3.9, "width_m": 1.2, "depth_m": 0.4, "rotation_deg": 0},
+    {"key": "m-z01", "level": "mezzanine", "aisle": "m-aisle-z", "code": "Z01", "kind": "rack", "x": 12, "y": 11, "width_m": 2.0, "depth_m": 0.4, "rotation_deg": 0},
+    {"key": "f4-m01", "level": "floor-4", "aisle": "f4-aisle-m", "code": "M01", "kind": "rack", "x": 7.2, "y": 5, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90},
+    {"key": "f4-m02", "level": "floor-4", "aisle": "f4-aisle-m", "code": "M02", "kind": "rack", "x": 8.8, "y": 5, "width_m": 1.8, "depth_m": 0.4, "rotation_deg": 90}
+  ],
+  "rack_accesses": [
+    {"rack": "f2-t01", "node": "f2-table-south", "label": "south"},
+    {"rack": "f2-t01", "node": "f2-table-north", "label": "north"},
+    {"rack": "f3-k01", "node": "f3-k-near"},
+    {"rack": "f3-k04", "node": "f3-k-near"},
+    {"rack": "f3-k02", "node": "f3-k-far"},
+    {"rack": "f3-k03", "node": "f3-k-far"},
+    {"rack": "f3-l01", "node": "f3-l-near"},
+    {"rack": "f3-l04", "node": "f3-l-near"},
+    {"rack": "f3-l02", "node": "f3-l-far"},
+    {"rack": "f3-l03", "node": "f3-l-far"},
+    {"rack": "f3-h01", "node": "f3-head"},
+    {"rack": "m-z01", "node": "m-stacks"},
+    {"rack": "f4-m01", "node": "f4-m-near"},
+    {"rack": "f4-m02", "node": "f4-m-near"}
+  ],
+  "vertical_connectors": [
+    {"key": "main-stairs", "kind": "stairs", "name": "Main stairs", "level_time_s": 15},
+    {"key": "lift", "kind": "elevator", "name": "Lift", "level_time_s": 8, "wait_time_s": 20},
+    {"key": "mezzanine-ramp", "kind": "ramp", "name": "Mezzanine ramp"}
+  ],
+  "nodes": [
+    {"key": "f2-entrance", "level": "floor-2", "x": 12, "y": 0, "kind": "entrance", "label": "Main entrance"},
+    {"key": "f2-lobby", "level": "floor-2", "x": 12, "y": 3, "kind": "junction", "label": "Lobby"},
+    {"key": "f2-lift", "level": "floor-2", "x": 2, "y": 3, "kind": "connector", "label": "Lift", "connector": "lift"},
+    {"key": "f2-table-south", "level": "floor-2", "x": 12, "y": 4, "kind": "access_point"},
+    {"key": "f2-table-west", "level": "floor-2", "x": 10.5, "y": 5, "kind": "junction"},
+    {"key": "f2-table-north", "level": "floor-2", "x": 12, "y": 6, "kind": "access_point"},
+    {"key": "f2-step-west", "level": "floor-2", "x": 16, "y": 3, "kind": "junction"},
+    {"key": "f2-step-east", "level": "floor-2", "x": 17, "y": 3, "kind": "junction"},
+    {"key": "f2-east", "level": "floor-2", "x": 22, "y": 3, "kind": "junction"},
+    {"key": "f2-stairs", "level": "floor-2", "x": 22, "y": 10, "kind": "connector", "label": "Main stairs", "connector": "main-stairs"},
+    {"key": "f3-lift", "level": "floor-3", "x": 2, "y": 3, "kind": "connector", "label": "Lift", "connector": "lift"},
+    {"key": "f3-ramp", "level": "floor-3", "x": 2, "y": 8, "kind": "connector", "label": "Ramp to the mezzanine", "connector": "mezzanine-ramp"},
+    {"key": "f3-k-head", "level": "floor-3", "x": 8, "y": 3, "kind": "junction", "label": "Aisle K"},
+    {"key": "f3-k-near", "level": "floor-3", "x": 8, "y": 5, "kind": "access_point"},
+    {"key": "f3-k-far", "level": "floor-3", "x": 8, "y": 7, "kind": "access_point"},
+    {"key": "f3-head", "level": "floor-3", "x": 9, "y": 3, "kind": "access_point"},
+    {"key": "f3-l-head", "level": "floor-3", "x": 10, "y": 3, "kind": "junction", "label": "Aisle L"},
+    {"key": "f3-l-near", "level": "floor-3", "x": 10, "y": 5, "kind": "access_point"},
+    {"key": "f3-l-far", "level": "floor-3", "x": 10, "y": 7, "kind": "access_point"},
+    {"key": "f3-east", "level": "floor-3", "x": 22, "y": 3, "kind": "junction"},
+    {"key": "f3-stairs", "level": "floor-3", "x": 22, "y": 10, "kind": "connector", "label": "Main stairs", "connector": "main-stairs"},
+    {"key": "m-ramp", "level": "mezzanine", "x": 20, "y": 9, "kind": "connector", "label": "Ramp to floor 3", "connector": "mezzanine-ramp"},
+    {"key": "m-stacks", "level": "mezzanine", "x": 12, "y": 10, "kind": "access_point"},
+    {"key": "m-stairs", "level": "mezzanine", "x": 22, "y": 10, "kind": "connector", "label": "Main stairs", "connector": "main-stairs"},
+    {"key": "f4-lift", "level": "floor-4", "x": 2, "y": 3, "kind": "connector", "label": "Lift", "connector": "lift"},
+    {"key": "f4-m-head", "level": "floor-4", "x": 8, "y": 3, "kind": "junction", "label": "Aisle M"},
+    {"key": "f4-m-near", "level": "floor-4", "x": 8, "y": 5, "kind": "access_point"},
+    {"key": "f4-east", "level": "floor-4", "x": 22, "y": 3, "kind": "junction"},
+    {"key": "f4-stairs", "level": "floor-4", "x": 22, "y": 10, "kind": "connector", "label": "Main stairs", "connector": "main-stairs"}
+  ],
+  "edges": [
+    {"key": "f2-entrance-door", "from_node": "f2-entrance", "to_node": "f2-lobby", "kind": "door", "width_m": 1.8, "door_type": "automatic"},
+    {"key": "f2-lobby-lift", "from_node": "f2-lobby", "to_node": "f2-lift", "kind": "corridor", "width_m": 2.4},
+    {"key": "f2-lobby-table", "from_node": "f2-lobby", "to_node": "f2-table-south", "kind": "corridor", "width_m": 2.0},
+    {"key": "f2-table-around-1", "from_node": "f2-table-south", "to_node": "f2-table-west", "kind": "corridor", "width_m": 1.2},
+    {"key": "f2-table-around-2", "from_node": "f2-table-west", "to_node": "f2-table-north", "kind": "corridor", "width_m": 1.2},
+    {"key": "f2-lobby-step", "from_node": "f2-lobby", "to_node": "f2-step-west", "kind": "corridor", "width_m": 2.0},
+    {"key": "f2-step", "from_node": "f2-step-west", "to_node": "f2-step-east", "kind": "step", "width_m": 2.0, "step_count": 1},
+    {"key": "f2-step-east-corridor", "from_node": "f2-step-east", "to_node": "f2-east", "kind": "corridor", "width_m": 2.0},
+    {"key": "f2-east-stairs", "from_node": "f2-east", "to_node": "f2-stairs", "kind": "corridor", "width_m": 1.5},
+    {"key": "f3-lift-k", "from_node": "f3-lift", "to_node": "f3-k-head", "kind": "corridor", "width_m": 2.4},
+    {"key": "f3-lift-ramp", "from_node": "f3-lift", "to_node": "f3-ramp", "kind": "corridor", "width_m": 1.5},
+    {"key": "f3-k-in", "from_node": "f3-k-head", "to_node": "f3-k-near", "kind": "corridor", "width_m": 1.2},
+    {"key": "f3-k-deep", "from_node": "f3-k-near", "to_node": "f3-k-far", "kind": "corridor", "width_m": 1.2},
+    {"key": "f3-k-head-rack", "from_node": "f3-k-head", "to_node": "f3-head", "kind": "corridor", "width_m": 2.4},
+    {"key": "f3-head-l", "from_node": "f3-head", "to_node": "f3-l-head", "kind": "corridor", "width_m": 2.4},
+    {"key": "f3-l-in", "from_node": "f3-l-head", "to_node": "f3-l-near", "kind": "corridor", "width_m": 1.2},
+    {"key": "f3-l-deep", "from_node": "f3-l-near", "to_node": "f3-l-far", "kind": "corridor", "width_m": 1.2},
+    {"key": "f3-l-east", "from_node": "f3-l-head", "to_node": "f3-east", "kind": "corridor", "width_m": 2.4},
+    {"key": "f3-east-stairs", "from_node": "f3-east", "to_node": "f3-stairs", "kind": "corridor", "width_m": 1.5},
+    {"key": "f3-mezzanine-ramp", "from_node": "f3-ramp", "to_node": "m-ramp", "kind": "ramp", "width_m": 1.5, "slope_pct": 4.4},
+    {"key": "m-ramp-stacks", "from_node": "m-ramp", "to_node": "m-stacks", "kind": "corridor", "width_m": 1.5},
+    {"key": "m-stairs-ramp", "from_node": "m-stairs", "to_node": "m-ramp", "kind": "corridor", "width_m": 1.5},
+    {"key": "f4-lift-m", "from_node": "f4-lift", "to_node": "f4-m-head", "kind": "corridor", "width_m": 2.4},
+    {"key": "f4-m-in", "from_node": "f4-m-head", "to_node": "f4-m-near", "kind": "corridor", "width_m": 1.2},
+    {"key": "f4-m-east", "from_node": "f4-m-head", "to_node": "f4-east", "kind": "corridor", "width_m": 2.4},
+    {"key": "f4-east-stairs", "from_node": "f4-east", "to_node": "f4-stairs", "kind": "corridor", "width_m": 1.5},
+    {"key": "stairs-2-3", "from_node": "f2-stairs", "to_node": "f3-stairs", "kind": "stairs", "width_m": 1.2, "step_count": 20},
+    {"key": "stairs-3-m", "from_node": "f3-stairs", "to_node": "m-stairs", "kind": "stairs", "width_m": 1.2, "step_count": 5},
+    {"key": "stairs-m-4", "from_node": "m-stairs", "to_node": "f4-stairs", "kind": "stairs", "width_m": 1.2, "step_count": 16},
+    {"key": "lift-2-3", "from_node": "f2-lift", "to_node": "f3-lift", "kind": "elevator", "width_m": 1.1},
+    {"key": "lift-3-4", "from_node": "f3-lift", "to_node": "f4-lift", "kind": "elevator", "width_m": 1.1}
+  ],
+  "qr_codes": [
+    {"code": "qr-7f3a", "node": "f2-entrance"},
+    {"code": "qr-c91d", "node": "f3-lift"},
+    {"code": "qr-5b20", "node": "m-stacks"},
+    {"code": "qr-0e44", "retired_at": "2026-10-01T08:00:00Z"},
+    {"code": "qr-a6f8"}
+  ],
+  "items": [
+    {"key": "dune", "type": "book", "title": "Dune", "meta": {"author": "Frank Herbert"}},
+    {"key": "hobbit", "type": "book", "title": "The Hobbit", "meta": {"author": "J. R. R. Tolkien"}},
+    {"key": "cosmos", "type": "book", "title": "Cosmos", "meta": {"author": "Carl Sagan"}},
+    {"key": "atlas", "type": "book", "title": "World Atlas", "meta": {"author": "Various"}},
+    {"key": "snow-queen", "type": "book", "title": "The Snow Queen", "meta": {"author": "Hans Christian Andersen"}}
+  ],
+  "placements": [
+    {"item": "dune", "rack": "f3-k01"},
+    {"item": "hobbit", "rack": "f3-l03"},
+    {"item": "hobbit", "rack": "f4-m01", "copies": 2},
+    {"item": "cosmos", "rack": "m-z01"},
+    {"item": "atlas", "rack": "f3-h01"},
+    {"item": "snow-queen", "rack": "f3-k03"},
+    {"item": "snow-queen", "rack": "f2-t01", "valid_from": "2026-12-01T08:00:00Z", "valid_to": "2027-01-06T18:00:00Z"}
+  ],
+  "route_profiles": [
+    {"name": "default", "allow_steps": true, "allow_stairs": true, "elevator_penalty_s": 30, "walking_speed_m_s": 1.3},
+    {"name": "wheelchair", "allow_steps": false, "allow_stairs": false, "max_slope_pct": 5, "min_width_m": 0.9, "elevator_penalty_s": 0, "walking_speed_m_s": 1.0},
+    {"name": "step_free", "allow_steps": false, "allow_stairs": false, "max_slope_pct": 8, "min_width_m": 0.8, "elevator_penalty_s": 0, "walking_speed_m_s": 1.2}
+  ],
+  "closures": [
+    {"key": "f4-works", "level": "floor-4", "edges": ["f4-m-east"], "reason": "Works on floor 4", "valid_from": "2027-01-04T07:00:00Z", "valid_to": "2027-01-15T17:00:00Z"}
+  ]
+}

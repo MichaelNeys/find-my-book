@@ -31,7 +31,9 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | Closed edge | `closure_edge` | One edge that a closure blocks |
 | Retired QR code | `qr_code` with `retired_at` | A code that was unassigned or whose node was deleted; kept, and never changed again, so it is never reused |
 | Draft, plan version | `plan_revision`, `plan_version` | Unpublished change to the floor plan, and the number of the published version |
-| Snapshot | — | JSON export of graph + floor plan of a building, for offline use |
+| Snapshot | `Snapshot` | JSON of one building: floor plan, graph, catalogue and route profiles; the format of the API, the PWA and the fixtures |
+| Key | `Key<T>` | Opaque text that identifies an object within one snapshot; not a code people see (see [architecture](architecture.md#snapshot-format)) |
+| Fixture | `fixtures/*.json` | A hand-made test building in the snapshot format |
 | Coarse navigation | — | Location as a hierarchy (Floor 2 › Aisle K › Rack K01), without the graph |
 | 2.5D | — | Stack of 2D floors with vertical edges between them, instead of a full 3D model |
 | PWA | — | Progressive Web App: a web app that can be installed and works offline |
