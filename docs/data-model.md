@@ -89,7 +89,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 
 | Table | Key fields | Purpose |
 | --- | --- | --- |
-| `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct?, min_width_m?, elevator_penalty_s, door_penalty_s, manual_door_penalty_s, walking_speed_m_s | Default, wheelchair, step-free; thresholds, penalties in seconds and walking speed per organisation |
+| `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct?, min_width_m?, elevator_penalty_s, door_penalty_s, manual_door_penalty_s, walking_speed_m_s | Default, wheelchair, step-free; thresholds, penalties in seconds and walking speed per organisation; the three penalties default to 0 when missing (`NOT NULL DEFAULT 0` in the schema, a missing field in the snapshot JSON reads as 0) |
 | `closure` | id, level_id, polygon?, reason, valid_from, valid_to | Works, temporary exhibition |
 | `closure_edge` | closure_id, edge_id | The edges a closure blocks: listed by hand, or flagged when an exhibition polygon is published |
 | `plan_revision` | id, building_id, version, status (draft/published), author, published_at? | Version control of the floor plan |
