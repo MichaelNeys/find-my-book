@@ -76,7 +76,7 @@ async fn insert_connector(
 ) -> Result<i64, SeedError> {
     let kind = to_text(&connector.kind);
     sqlx::query_scalar!(
-        r#"INSERT INTO vertical_connector (building_id, kind, name, level_time_s, wait_time_s)
+        r#"INSERT INTO vertical_connector (building_id, kind, name, time_per_m_s, wait_time_s)
            VALUES (?, ?, ?, ?, ?) RETURNING id AS "id!""#,
         building_id,
         kind,

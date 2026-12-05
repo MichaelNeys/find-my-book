@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO route_profile (tenant_id, name, allow_steps, allow_stairs, max_slope_pct, min_width_m, elevator_penalty_s, door_penalty_s, manual_door_penalty_s, walking_speed_m_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tenant_id, name) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "c1b91d9b730fcad20f21fc49bf0d7ca506786593e5b5dd1d8aba29655e37f68d"
+}
