@@ -25,7 +25,8 @@ export default defineConfig({
 	],
 	server: {
 		// In Docker the API runs in the `backend` container; locally on port 8080.
-		proxy: { '/api': process.env.API_URL ?? 'http://localhost:8080' }
+		proxy: { '/api': process.env.API_URL ?? 'http://localhost:8080' },
+		allowedHosts: ['fmx.neys.be']
 	},
 	test: {
 		passWithNoTests: true,
