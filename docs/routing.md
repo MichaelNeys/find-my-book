@@ -102,27 +102,44 @@ Check per profile that every rack is reachable via at least one access point fro
 
 Publish also checks the rules that span several rows and that the schema cannot enforce ([data model](data-model.md#constraints-in-the-schema)): the aisle and access points of a rack are on its level, both nodes of an edge are in one building, vertical edges connect different levels and other edges one level, a `stairs` or `elevator` edge connects two stops of one connector of the same kind, connector nodes are in their connector's building, access points are `access_point` nodes, QR codes point to nodes in their own building, and the edges of a closure are on its level. A plan that breaks one of them cannot be published.
 
-## Crate interface (sketch)
+## Crate interface
+
+The public API of the `routing` crate (`crates/routing/src/`). The doc comments there are the detailed contracts.
 
 ```rust
+impl Graph {
+    pub fn from_snapshot(snapshot: &Snapshot) -> Result<Graph, GraphError>;
+}
+
+pub enum GraphError {
+    UnknownNode { edge: Key<Edge>, node: Key<Node> },  // an edge points to a node not in the snapshot
+    UnknownLevel { node: Key<Node>, level: Key<Level> },
+    VerticalEdgeWithoutConnector { edge: Key<Edge> },   // stairs/elevator edge without a matching connector
+}
+
 pub struct RouteRequest<'a> {
-    pub starts: &'a [NodeId],          // usually one node; several only for a table with multiple access points
-    pub goals: &'a [NodeId],
+    pub starts: &'a [Key<Node>],   // usually one node; several only for a table with multiple access points
+    pub goals: &'a [Key<Node>],
     pub profile: &'a RouteProfile,
-    pub closures: &'a [Closure],
     pub at: Timestamp,
 }
 
+pub struct Route {
+    pub nodes: Vec<Key<Node>>,     // walking order, start to goal
+    pub edges: Vec<Key<Edge>>,     // edges[i] connects nodes[i] and nodes[i + 1]
+    pub cost_s: f64,
+}
+
 pub enum RouteResult {
-    Found(Route),                          // nodes, cost, steps
-    Blocked { fallback: Route, blocking: Vec<EdgeId> },
+    Found(Route),
+    Blocked { fallback: Route, blocking: Vec<Key<Edge>> },
     Unreachable,
 }
 
-pub fn find_route(graph: &Graph, req: &RouteRequest) -> RouteResult;
+pub fn find_route(graph: &Graph, request: &RouteRequest) -> RouteResult;
 ```
 
-This sketch makes the design concrete; the final API follows in phase 2.
+A `Graph` is built once per snapshot and holds every edge; profiles (and later closures) filter edges at search time, so one graph serves every request. Closures are added to `RouteRequest` by issue #12, directions by issue #13.
 
 ## Testing
 

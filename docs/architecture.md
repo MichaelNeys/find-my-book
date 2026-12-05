@@ -137,7 +137,7 @@ A key is not a code people see. A rack's code (`K01`) is a separate field: it is
 | Backend | Rust + Axum (Tokio) | One implementation of the router for server and browser. See [ADR 0003](adr/0003-rust-backend-wasm-router.md). |
 | Database access | `sqlx` with migrations | Queries are checked against the schema at compile time |
 | Server database | SQLite (WAL mode) | One file, transactions, foreign keys; moving to PostgreSQL (+ PostGIS) later is possible through `sqlx`. See [ADR 0001](adr/0001-sqlite-graph-storage.md). |
-| Router | Own crate `routing` (A\* hand-written or via `petgraph`) | No I/O, so it also works as WebAssembly |
+| Router | Own crate `routing` (A\* hand-written, no graph library) | No I/O, so it also works as WebAssembly |
 | Browser build | `wasm-bindgen` + `wasm-pack`, in a Web Worker | Offline routes with exactly the same code |
 | Shared types | `serde` + `ts-rs` | No duplicate maintenance of data structures |
 | Frontend | SvelteKit + Tailwind CSS | Reactive SVG editor, built-in service-worker support |

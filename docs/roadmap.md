@@ -23,7 +23,7 @@ Build the router on test data first, then the editor: that shows early whether t
 
 ### Phase 2: Router as a standalone library
 
-- [ ] A\* with route profiles and multiple goals
+- [x] A\* with route profiles and multiple goals
 - [ ] Closures and temporary placements
 - [ ] Directions
 - [ ] Unit tests on the test building

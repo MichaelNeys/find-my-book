@@ -92,7 +92,7 @@ Doc comments use `///` for items and `//!` for files/modules, written in Markdow
 - `# Errors` lists every error variant that can be returned and when.
 - `# Examples` contains a code block that compiles and runs as a doc test (`cargo test` runs it). Use `no_run` if it needs a database or network, and `ignore` only as a last resort.
 
-The templates below show the layout of a contract. They use the sketch of the router interface from [routing](routing.md#crate-interface-sketch) and are not meant to compile on their own; in the code, every `# Examples` block MUST compile.
+The templates below show the layout of a contract. They use the router interface from [routing](routing.md#crate-interface) and are not meant to compile on their own; in the code, every `# Examples` block MUST compile.
 
 Full template:
 
