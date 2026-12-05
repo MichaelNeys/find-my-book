@@ -5,6 +5,8 @@
 
 use super::Snapshot;
 use crate::edge::Edge;
+use crate::key::Key;
+use crate::node::Node;
 
 impl Snapshot {
     /// Returns the walking length of an edge, computed from its two nodes.
@@ -24,11 +26,22 @@ impl Snapshot {
     ///
     /// The length in metres, or `None` if `edge.from_node` or `edge.to_node`
     /// is not the key of a node in the snapshot.
-    #[expect(
-        unused_variables,
-        reason = "the body is written by the implementer agent"
-    )]
     pub fn edge_length_m(&self, edge: &Edge) -> Option<f64> {
-        todo!("implemented by the implementer agent")
+        let from = self.node(&edge.from_node)?;
+        let to = self.node(&edge.to_node)?;
+        Some((to.x - from.x).hypot(to.y - from.y))
+    }
+
+    /// Returns the node with the given key.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key of the node.
+    ///
+    /// # Returns
+    ///
+    /// The node, or `None` if the snapshot has no node with that key.
+    fn node(&self, key: &Key<Node>) -> Option<&Node> {
+        self.nodes.iter().find(|node| node.key == *key)
     }
 }
