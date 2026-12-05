@@ -9,4 +9,9 @@ publish.workspace = true
 name = "routing"
 
 [dependencies]
-# Only `fmx-core` is allowed here (no I/O); added in phase 2.
+# No I/O: only `fmx-core` and pure helper crates such as `thiserror`.
+fmx-core = { path = "../core" }
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
