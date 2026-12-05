@@ -76,14 +76,17 @@ impl Snapshot {
     fn check_graph_rows(&self) -> Result<(), SnapshotError> {
         for connector in &self.vertical_connectors {
             let owner = || format!("vertical connector {}", connector.key);
-            let has_levels = matches!(
+            let has_time_per_m = matches!(
                 connector.kind,
                 ConnectorKind::Stairs | ConnectorKind::Elevator
             );
             rule(
-                has_levels == connector.time_per_m_s.is_some_and(|time_s| time_s > 0.0),
+                has_time_per_m
+                    == connector
+                        .time_per_m_s
+                        .is_some_and(|time_per_m_s| time_per_m_s > 0.0),
                 owner,
-                "stairs and elevators have a time per meter above 0 s, ramps none",
+                "stairs and elevators have a time per metre above 0 s, ramps none",
             )?;
             rule(
                 (connector.kind == ConnectorKind::Elevator)

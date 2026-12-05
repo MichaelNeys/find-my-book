@@ -27,7 +27,7 @@ pub struct VerticalConnector {
     /// Name the visitor sees, such as "Main stairs".
     pub name: String,
     /// Time to climb or ride one metre of height difference, in seconds per
-    /// meter; above 0, stairs and elevators only. The height difference comes
+    /// metre; above 0, stairs and elevators only. The height difference comes
     /// from the levels' `elevation_m`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_per_m_s: Option<f64>,
