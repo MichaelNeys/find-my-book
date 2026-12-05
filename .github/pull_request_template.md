@@ -22,7 +22,7 @@ Steps a reviewer can follow to check that the change works.
 If the change affects the UI, add before/after screenshots. Otherwise N/A.
 
 ## Checklist
-- [ ] The branch follows the naming convention (`<type>/<short-description>`)
+- [ ] The branch follows the naming convention (`<type>/<context>/<short-description>`)
 - [ ] The code is formatted and the CI checks pass
 - [ ] New or changed code is covered by tests
 - [ ] Documentation is updated where needed
