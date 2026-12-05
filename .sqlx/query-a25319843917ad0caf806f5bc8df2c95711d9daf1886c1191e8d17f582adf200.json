@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO rack_access (rack_id, node_id, label) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "a25319843917ad0caf806f5bc8df2c95711d9daf1886c1191e8d17f582adf200"
+}

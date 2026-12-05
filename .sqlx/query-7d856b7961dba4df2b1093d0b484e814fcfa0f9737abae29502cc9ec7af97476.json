@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO placement (item_id, rack_id, copies, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "7d856b7961dba4df2b1093d0b484e814fcfa0f9737abae29502cc9ec7af97476"
+}

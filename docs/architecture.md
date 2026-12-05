@@ -124,7 +124,7 @@ A key is not a code people see. A rack's code (`K01`) is a separate field: it is
 - No database IDs: keys take their place. No `tenant_id` or `building_id` on child rows: everything in a snapshot belongs to its one building.
 - `closure_edge` is folded into the closure: `Closure.edges` lists the keys of the edges it blocks.
 - `rack.group` is a plain number (`group_id` in the database), not a key: it only links two halves of one physical unit.
-- Left out: the walking length `length_m` (it follows from the coordinates of the two nodes, [data model](data-model.md#design-rules); stairs and elevators can carry a `length_override_m`), `qr_code.printed_at`, `placement.updated_at` and `plan_revision`, which only matter on the server.
+- Left out: the walking length `length_m` (`Snapshot::edge_length_m` computes it from the (x, y) of the two nodes, for now, until the [open question](roadmap.md#open-questions) on cross-level ramps is decided; `seed` writes it to the database, [data model](data-model.md#design-rules); stairs and elevators can carry a `length_override_m`), `qr_code.printed_at`, `placement.updated_at` and `plan_revision`, which only matter on the server.
 - `items` and `placements` may be empty: a large catalogue is synced separately ([scaling](changes-and-scaling.md#scaling)).
 - Times are UTC in the same format as the database (`2026-11-29T14:00:00Z`).
 

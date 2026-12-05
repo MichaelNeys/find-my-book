@@ -3,6 +3,7 @@
 //! The migrations in `crates/server/migrations/` are compiled into the binary,
 //! so every start runs the ones that are still missing.
 
+use std::env::{self, VarError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -10,6 +11,9 @@ use std::str::FromStr;
 use sqlx::SqlitePool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+
+/// Database used when `DATABASE_URL` is not set.
+pub const DEFAULT_DATABASE_URL: &str = "sqlite:data/fmx.sqlite";
 
 /// The migrations of the schema, embedded at compile time.
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -101,6 +105,25 @@ pub async fn connect(url: &str) -> Result<SqlitePool, DatabaseError> {
 
     MIGRATOR.run(&pool).await?;
     Ok(pool)
+}
+
+/// Returns the database URL from `DATABASE_URL`, or the default.
+///
+/// # Returns
+///
+/// The value of `DATABASE_URL`, or [`DEFAULT_DATABASE_URL`] when it is not
+/// set.
+///
+/// # Errors
+///
+/// * [`VarError::NotUnicode`] if `DATABASE_URL` is set but is not valid
+///   Unicode, so a broken value is reported instead of silently replaced by
+///   the default.
+pub fn url_from_env() -> Result<String, VarError> {
+    match env::var("DATABASE_URL") {
+        Err(VarError::NotPresent) => Ok(DEFAULT_DATABASE_URL.to_owned()),
+        other => other,
+    }
 }
 
 /// Creates the folder that will hold the database file, if it is missing.

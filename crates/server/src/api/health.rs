@@ -59,8 +59,9 @@ pub async fn health(State(pool): State<SqlitePool>) -> (StatusCode, Json<Health>
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use server::database;
+
     use super::*;
-    use crate::database;
 
     /// Checks that a working database gives `200 OK` with status `ok`.
     #[tokio::test]

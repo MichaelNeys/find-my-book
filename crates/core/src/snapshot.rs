@@ -1,5 +1,6 @@
 //! The snapshot of one building: graph, floor plan and catalogue as JSON.
 
+mod length;
 mod rows;
 
 use std::collections::HashSet;
