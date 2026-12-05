@@ -138,7 +138,7 @@ The admin forms only arrive in phase 7, but test data is needed from phase 1 on.
 | Source | What | Used for |
 | --- | --- | --- |
 | `fixtures/test-building.json` | Small hand-made building: floors 2 (entrance), 3 and 4, a 3.5 mezzanine, stairs, an elevator, a ramp, a step in a corridor with a display case behind it, a few aisles, a head rack and a table, plus a handful of books | Router unit tests, seeding the development database, demo |
-| `fixtures/*.json` (further) | Small buildings for one specific case each (e.g. mezzanine reachable only by stairs) | Targeted router tests |
+| `fixtures/*.json` (further) | Buildings that differ throughout from the test building | Targeted router tests |
 | `generate` binary | Large building and catalogue, generated from parameters | Scale tests, the warehouse demo (phase 8) |
 | `seed` binary | Loads a fixture: the demo tenant, the fixture's route profiles and its building ([loading a fixture](#loading-a-fixture-with-seed)) | The development database |
 
