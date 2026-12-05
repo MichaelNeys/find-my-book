@@ -23,24 +23,12 @@ const FORMAT: &[BorrowedFormatItem<'static>] =
 pub struct Timestamp(PrimitiveDateTime);
 
 /// Error for text that is not a valid UTC timestamp.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{text:?} is not a UTC time like 2026-11-29T14:00:00Z")]
 pub struct TimestampError {
     /// The text that could not be read.
     text: String,
 }
-
-impl fmt::Display for TimestampError {
-    /// Writes which text is not a timestamp and what is expected.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{:?} is not a UTC time like 2026-11-29T14:00:00Z",
-            self.text
-        )
-    }
-}
-
-impl std::error::Error for TimestampError {}
 
 impl Timestamp {
     /// Reads a timestamp from its text.
@@ -68,11 +56,9 @@ impl Timestamp {
 
 impl fmt::Display for Timestamp {
     /// Writes the timestamp in the format it is read in.
-    ///
-    /// # Panics
-    ///
-    /// Never panics: every valid timestamp fits the format.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Formatting only fails for a value the format cannot hold; every
+        // parsed timestamp fits it, so the error case is never reached.
         let text = self.0.format(FORMAT).map_err(|_| fmt::Error)?;
         formatter.write_str(&text)
     }

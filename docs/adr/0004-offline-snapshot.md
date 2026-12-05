@@ -15,6 +15,8 @@ Mobile reception is often poor inside large buildings. Visitors must still get a
 - Closures and moved items bypass the version, as small deltas.
 - A large catalogue is synced separately, as SQLite-WASM with FTS5 in OPFS.
 
+*Update (2026-11-30):* the snapshot also carries the route profiles, closures, QR codes and, for a small catalogue, the items and placements, so the PWA has everything for one building in one document. The format and its keys are described in [architecture: snapshot format](../architecture.md#snapshot-format).
+
 ## Alternatives considered
 
 - **Always compute online:** simpler, but unusable without a connection.

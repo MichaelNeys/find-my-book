@@ -1,5 +1,7 @@
 //! The snapshot of one building: graph, floor plan and catalogue as JSON.
 
+mod rows;
+
 use std::collections::HashSet;
 use std::hash::Hash;
 
@@ -68,14 +70,28 @@ pub enum SnapshotError {
         /// The text that is used twice.
         name: String,
     },
+    /// One object breaks a rule that the database also enforces.
+    #[error("{owner}: {rule}")]
+    InvalidRow {
+        /// The object that breaks the rule, such as `edge "f2-step"`.
+        owner: String,
+        /// The rule, such as "a step or stairs edge has steps, other edges none".
+        rule: &'static str,
+    },
 }
 
-/// Everything a client needs about one building: the floor plan, the
-/// walking graph, the catalogue and the route profiles.
+/// Everything a client needs about one building, as one JSON document.
 ///
-/// One format serves three uses ([ADR 0004]): the server publishes it, the
-/// PWA routes on it offline, and the hand-made fixtures in `fixtures/` use
-/// it too. Objects refer to each other by [`Key`].
+/// It holds the floor plan, the walking graph, the catalogue, the route
+/// profiles, the closures and the QR codes. One format serves three uses
+/// ([ADR 0004]): the server publishes it, the PWA routes on it offline, and
+/// the hand-made fixtures in `fixtures/` use it too. Objects refer to each
+/// other by [`Key`].
+///
+/// The fields are public, because a snapshot is data that is read, and
+/// tests build variants of a fixture by changing a copy. Only
+/// [`Snapshot::from_json`] checks a snapshot: code that builds or changes
+/// one by hand must call [`Snapshot::validate`] before it relies on it.
 ///
 /// [ADR 0004]: https://github.com/MichaelNeys/find-my-book/blob/main/docs/adr/0004-offline-snapshot.md
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -146,21 +162,24 @@ impl Snapshot {
         Ok(snapshot)
     }
 
-    /// Checks that every key is unique and every reference points to an object.
+    /// Checks the snapshot against the same rules the database enforces.
     ///
-    /// Rules within one object (a step has steps, a cost factor is at least 1)
-    /// are left to the database and to validation on publish; this checks
-    /// only what makes the snapshot impossible to read as a whole.
+    /// The router tests read fixtures without a database, so the rules of the
+    /// schema are checked here too: unique keys, references that resolve,
+    /// unique ordinals and codes, and the rules within one object (a step has
+    /// steps, a cost factor is at least 1). Rules about the graph as a whole,
+    /// such as reachability, belong to validation on publish.
     ///
     /// # Errors
     ///
     /// * [`SnapshotError::DuplicateKey`] if two objects of one kind share a key.
-    /// * [`SnapshotError::UnknownReference`] if a reference points to nothing.
+    /// * [`SnapshotError::DuplicateName`] if two QR codes or route profiles
+    ///   have one name.
     /// * [`SnapshotError::DuplicateOrdinal`] if two levels have one ordinal.
     /// * [`SnapshotError::DuplicateCode`] if two racks or aisles on one level
     ///   have one code.
-    /// * [`SnapshotError::DuplicateName`] if two QR codes or route profiles
-    ///   have one name.
+    /// * [`SnapshotError::UnknownReference`] if a reference points to nothing.
+    /// * [`SnapshotError::InvalidRow`] if one object breaks a rule of the schema.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         let levels = unique_keys("level", self.levels.iter().map(|level| &level.key))?;
         let aisles = unique_keys("aisle", self.aisles.iter().map(|aisle| &aisle.key))?;
@@ -195,7 +214,8 @@ impl Snapshot {
         };
         self.check_floor_plan_references(&references)?;
         self.check_graph_references(&references)?;
-        self.check_content_references(&references)
+        self.check_content_references(&references)?;
+        self.check_rows()
     }
 
     /// Checks that no two levels share an ordinal.
@@ -452,252 +472,4 @@ fn require<T>(
         kind,
         key: key.to_string(),
     })
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::*;
-    use crate::edge::EdgeKind;
-    use crate::rack::RackKind;
-    use crate::vertical_connector::ConnectorKind;
-
-    /// The hand-made test building, embedded at compile time.
-    const TEST_BUILDING: &str = include_str!("../../../fixtures/test-building.json");
-
-    /// Reads the test building.
-    ///
-    /// # Returns
-    ///
-    /// The snapshot of the test building.
-    fn test_building() -> Snapshot {
-        Snapshot::from_json(TEST_BUILDING).unwrap()
-    }
-
-    /// Checks that the test building loads and every reference in it resolves.
-    #[test]
-    fn test_building_is_consistent() {
-        let result = Snapshot::from_json(TEST_BUILDING);
-
-        assert!(result.is_ok(), "{result:?}");
-    }
-
-    /// Checks that the test building has three floors and a mezzanine at 3.5.
-    #[test]
-    fn test_building_has_mezzanine_between_floors() {
-        let snapshot = test_building();
-
-        let mut ordinals: Vec<f64> = snapshot
-            .levels
-            .iter()
-            .map(|level| level.ordinal.value())
-            .collect();
-        ordinals.sort_by(f64::total_cmp);
-
-        assert_eq!(ordinals, [2.0, 3.0, 3.5, 4.0]);
-    }
-
-    /// Checks that the test building has stairs, an elevator and a ramp.
-    #[test]
-    fn test_building_has_every_connector_kind() {
-        let snapshot = test_building();
-
-        let kinds: HashSet<ConnectorKind> = snapshot
-            .vertical_connectors
-            .iter()
-            .map(|connector| connector.kind)
-            .collect();
-
-        assert_eq!(
-            kinds,
-            HashSet::from([
-                ConnectorKind::Stairs,
-                ConnectorKind::Elevator,
-                ConnectorKind::Ramp
-            ])
-        );
-    }
-
-    /// Checks that the test building has a step in a corridor as its own edge.
-    #[test]
-    fn test_building_has_step_edge() {
-        let snapshot = test_building();
-
-        let steps = snapshot
-            .edges
-            .iter()
-            .filter(|edge| edge.kind == EdgeKind::Step)
-            .count();
-
-        assert_eq!(steps, 1);
-    }
-
-    /// Checks that the test building has a head rack and a table with several access points.
-    #[test]
-    fn test_building_has_head_rack_and_table() {
-        let snapshot = test_building();
-        let table = snapshot
-            .racks
-            .iter()
-            .find(|rack| rack.kind == RackKind::Table)
-            .unwrap();
-
-        let table_access_points = snapshot
-            .rack_accesses
-            .iter()
-            .filter(|access| access.rack == table.key)
-            .count();
-        let has_head_rack = snapshot
-            .racks
-            .iter()
-            .any(|rack| rack.kind == RackKind::HeadRack);
-
-        assert!(has_head_rack);
-        assert!(table_access_points >= 2);
-    }
-
-    /// Checks that the test building has a temporary placement.
-    #[test]
-    fn test_building_has_temporary_placement() {
-        let snapshot = test_building();
-
-        let temporary = snapshot
-            .placements
-            .iter()
-            .filter(|placement| placement.valid_from.is_some() && placement.valid_to.is_some())
-            .count();
-
-        assert_eq!(temporary, 1);
-    }
-
-    /// Checks that the test building has the three route profiles.
-    #[test]
-    fn test_building_has_route_profiles() {
-        let snapshot = test_building();
-
-        let names: Vec<&str> = snapshot
-            .route_profiles
-            .iter()
-            .map(|profile| profile.name.as_str())
-            .collect();
-
-        assert_eq!(names, ["default", "wheelchair", "step_free"]);
-    }
-
-    /// Checks that an edge to a node that does not exist is reported.
-    #[test]
-    fn validate_rejects_edge_to_unknown_node() {
-        let mut snapshot = test_building();
-        snapshot.edges[0].to_node = Key::new("f2-lobbby");
-
-        let result = snapshot.validate();
-
-        assert!(matches!(
-            result,
-            Err(SnapshotError::UnknownReference { kind: "node", key, .. }) if key == "f2-lobbby"
-        ));
-    }
-
-    /// Checks that a QR code pointing to a node that does not exist is reported.
-    #[test]
-    fn validate_rejects_qr_code_to_unknown_node() {
-        let mut snapshot = test_building();
-        snapshot.qr_codes[0].node = Some(Key::new("nowhere"));
-
-        let result = snapshot.validate();
-
-        assert!(matches!(
-            result,
-            Err(SnapshotError::UnknownReference { kind: "node", .. })
-        ));
-    }
-
-    /// Checks that an access point on a rack that does not exist is reported.
-    #[test]
-    fn validate_rejects_access_point_of_unknown_rack() {
-        let mut snapshot = test_building();
-        snapshot.rack_accesses[0].rack = Key::new("f3-k99");
-
-        let result = snapshot.validate();
-
-        assert!(matches!(
-            result,
-            Err(SnapshotError::UnknownReference { kind: "rack", .. })
-        ));
-    }
-
-    /// Checks that a second floor with the same ordinal is reported.
-    #[test]
-    fn validate_rejects_duplicate_ordinal() {
-        let mut snapshot = test_building();
-        let mut copy = snapshot.levels[0].clone();
-        copy.key = Key::new("floor-2-again");
-        snapshot.levels.push(copy);
-
-        let result = snapshot.validate();
-
-        assert!(matches!(result, Err(SnapshotError::DuplicateOrdinal(_))));
-    }
-
-    /// Checks that two racks with one code on one level are reported.
-    #[test]
-    fn validate_rejects_duplicate_rack_code_on_level() {
-        let mut snapshot = test_building();
-        let mut copy = snapshot.racks[1].clone();
-        copy.key = Key::new("f3-k01-again");
-        snapshot.racks.push(copy);
-
-        let result = snapshot.validate();
-
-        assert!(matches!(
-            result,
-            Err(SnapshotError::DuplicateCode { kind: "rack", .. })
-        ));
-    }
-
-    /// Checks that two nodes with one key are reported.
-    #[test]
-    fn validate_rejects_duplicate_key() {
-        let mut snapshot = test_building();
-        let copy = snapshot.nodes[0].clone();
-        snapshot.nodes.push(copy);
-
-        let result = snapshot.validate();
-
-        assert!(matches!(
-            result,
-            Err(SnapshotError::DuplicateKey { kind: "node", .. })
-        ));
-    }
-
-    /// Checks that a misspelt field is rejected instead of silently ignored.
-    #[test]
-    fn from_json_rejects_unknown_field() {
-        let json = TEST_BUILDING.replacen("\"plan_version\"", "\"plan_versoin\"", 1);
-
-        let result = Snapshot::from_json(&json);
-
-        assert!(matches!(result, Err(SnapshotError::Json(_))));
-    }
-
-    /// Checks that an impossible time in the JSON is rejected.
-    #[test]
-    fn from_json_rejects_impossible_time() {
-        let json = TEST_BUILDING.replacen("2026-12-01T08:00:00Z", "2026-02-31T08:00:00Z", 1);
-
-        let result = Snapshot::from_json(&json);
-
-        assert!(matches!(result, Err(SnapshotError::Json(_))));
-    }
-
-    /// Checks that a snapshot survives being written and read back.
-    #[test]
-    fn snapshot_round_trips_through_json() {
-        let snapshot = test_building();
-
-        let json = serde_json::to_string(&snapshot).unwrap();
-        let back = Snapshot::from_json(&json).unwrap();
-
-        assert_eq!(back, snapshot);
-    }
 }

@@ -36,7 +36,7 @@ pub enum DoorType {
 }
 
 /// Whether an edge can be used at all.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EdgeStatus {
     /// Usable.
@@ -46,10 +46,9 @@ pub enum EdgeStatus {
     Closed,
 }
 
-/// A connection between two nodes, with the physical properties route
-/// profiles look at.
+/// A connection between two nodes in the walking graph.
 ///
-/// The walking length is not stored: it follows from the coordinates of both
+/// It carries the physical properties that route profiles look at. The walking length is not stored: it follows from the coordinates of both
 /// nodes (`docs/data-model.md`, "Design rules"), except for
 /// stairs and elevators with a `length_override_m`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

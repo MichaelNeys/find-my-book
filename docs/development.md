@@ -110,7 +110,7 @@ The admin forms only arrive in phase 7, but test data is needed from phase 1 on.
 
 | Source | What | Used for |
 | --- | --- | --- |
-| `fixtures/test-building.json` | Small hand-made building: floors 2 (entrance), 3 and 4, a 3.5 mezzanine, stairs, an elevator, a ramp, a step in a corridor, a few aisles, a head rack and a table, plus a handful of books | Router unit tests, seeding the development database, demo |
+| `fixtures/test-building.json` | Small hand-made building: floors 2 (entrance), 3 and 4, a 3.5 mezzanine, stairs, an elevator, a ramp, a step in a corridor with a display case behind it, a few aisles, a head rack and a table, plus a handful of books | Router unit tests, seeding the development database, demo |
 | `fixtures/*.json` (further) | Small buildings for one specific case each (e.g. mezzanine reachable only by stairs) | Targeted router tests |
 | `generate` binary | Large building and catalogue, generated from parameters | Scale tests, the warehouse demo (phase 8) |
 | `seed` binary | The demo tenant and its default route profiles, together with the test building | The development database |
@@ -121,7 +121,13 @@ Why JSON fixtures instead of hand-written `.sql` files:
 - **Fewer mistakes.** In SQL every edge has to reference two node IDs by hand. In the fixture, objects refer to each other by readable keys (`"f3-k-near"`), and loading the fixture reports a key that does not exist. `seed` maps the keys to database IDs ([architecture: snapshot format](architecture.md#snapshot-format)).
 - **Shared logic.** `generate` uses the same numbering and layout rules as the aisle generator in the editor, so the scale tests exercise realistic buildings.
 
-A variation of the test building (the mezzanine without its ramp, a corridor with a ramp next to the step) does not need its own file: a test loads `test-building.json` and changes the snapshot in memory before it routes. A separate fixture is only worth it for a building that differs throughout.
+A variation of the test building does not need its own file: a test loads `test-building.json` and changes the snapshot in memory before it routes. The planned variants for the router tests in phase 2 ([routing: testing](routing.md#testing)):
+
+- **Mezzanine without its ramp:** remove the edge `f3-mezzanine-ramp`. The elevator skips 3.5, so a wheelchair can no longer reach rack Z01.
+- **Elevator stop on the mezzanine:** add a `connector` node of `lift` on `mezzanine` at (2, 9), the elevator's position on every floor, with elevator edges to the stops on 3 and 4.
+- **Ramp next to the step:** add a `ramp` edge parallel to `f2-step`. The display case D01 behind the step is deliberately unreachable by wheelchair in the base building, so this variant shows the ramp lifting that.
+
+A separate fixture is only worth it for a building that differs throughout.
 
 Generated files go into `fixtures/generated/`, which is in `.gitignore`; only the command that produces them is versioned.
 

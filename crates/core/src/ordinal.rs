@@ -25,6 +25,9 @@ impl Ordinal {
     ///
     /// The ordinal, or `None` if `value` is not a finite number.
     pub fn new(value: f64) -> Option<Self> {
+        // `-0.0` and `0.0` are the same floor, and SQLite treats them as equal
+        // under UNIQUE; `total_cmp` would not, so store one of them.
+        let value = if value == 0.0 { 0.0 } else { value };
         value.is_finite().then_some(Self(value))
     }
 
@@ -62,9 +65,10 @@ impl Ord for Ordinal {
 }
 
 impl Hash for Ordinal {
-    /// Hashes the exact bits of the number, matching [`Ordinal::eq`]: two
-    /// finite numbers compare equal with `total_cmp` exactly when their bits
-    /// are equal.
+    /// Hashes the exact bits of the number, matching [`Ordinal::eq`].
+    ///
+    /// Two finite numbers compare equal with `total_cmp` exactly when their
+    /// bits are equal, and [`Ordinal::new`] never stores `-0.0`.
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.0.to_bits().hash(state);
     }
@@ -109,6 +113,24 @@ mod tests {
         ordinals.sort();
 
         assert_eq!(ordinals.map(Ordinal::value), [3.0, 3.5, 4.0]);
+    }
+
+    /// Checks that `-0.0` is the same ordinal as `0.0`, as in the database.
+    #[test]
+    fn ordinal_treats_negative_zero_as_zero() {
+        let negative_zero = Ordinal::new(-0.0).unwrap();
+
+        let ground_floor = Ordinal::new(0.0).unwrap();
+
+        assert_eq!(negative_zero, ground_floor);
+    }
+
+    /// Checks that a JSON value that is not a number is rejected.
+    #[test]
+    fn ordinal_rejects_non_number_json() {
+        let result = serde_json::from_str::<Ordinal>("\"3.5\"");
+
+        assert!(result.is_err());
     }
 
     /// Checks that a number that is not finite is not an ordinal.
