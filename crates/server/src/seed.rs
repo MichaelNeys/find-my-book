@@ -4,6 +4,8 @@
 //! Its objects refer to each other by key; loading it maps every key to the
 //! database ID of the new row (`docs/architecture.md`, "Snapshot format").
 
+mod organisation;
+
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -97,12 +99,19 @@ pub enum SeedError {
 ///   * the building keeps the `plan_version` of the snapshot, and no
 ///     `plan_revision` row is written.
 /// * On error, the database is unchanged: not even the tenant is created.
-#[expect(
-    unused_variables,
-    reason = "the body is written by the implementer agent"
-)]
 pub async fn seed_snapshot(pool: &SqlitePool, snapshot: &Snapshot) -> Result<i64, SeedError> {
-    todo!("implemented by the implementer agent")
+    // Every row goes through this transaction; returning early drops it, which
+    // rolls back everything written so far.
+    let mut transaction = pool.begin().await.map_err(SeedError::Database)?;
+
+    let tenant_id = organisation::find_or_create_demo_tenant(&mut transaction).await?;
+    let building_id =
+        organisation::insert_building(&mut transaction, tenant_id, &snapshot.building).await?;
+    organisation::insert_route_profiles(&mut transaction, tenant_id, &snapshot.route_profiles)
+        .await?;
+
+    transaction.commit().await.map_err(SeedError::Database)?;
+    Ok(building_id)
 }
 
 /// Reads a fixture file and loads its building into the database.
@@ -137,4 +146,23 @@ pub async fn seed_snapshot(pool: &SqlitePool, snapshot: &Snapshot) -> Result<i64
 )]
 pub async fn seed_file(pool: &SqlitePool, path: &Path) -> Result<i64, SeedError> {
     todo!("implemented by the implementer agent")
+}
+
+/// Turns the error of an insert into the error of the seed.
+///
+/// # Arguments
+///
+/// * `owner` - The object that was inserted: its kind and quoted key, such as
+///   `level "floor-2"`.
+/// * `source` - The error of the insert.
+///
+/// # Returns
+///
+/// [`SeedError::Rejected`] naming `owner` when the database refused the row,
+/// [`SeedError::Database`] for any other failure.
+fn rejected(owner: String, source: sqlx::Error) -> SeedError {
+    match source {
+        sqlx::Error::Database(_) => SeedError::Rejected { owner, source },
+        other => SeedError::Database(other),
+    }
 }
