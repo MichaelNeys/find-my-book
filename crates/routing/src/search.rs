@@ -12,6 +12,25 @@ use crate::route::Route;
 use crate::route_request::RouteRequest;
 use crate::route_result::RouteResult;
 
+/// Whether a search follows the route profile's exclusions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Exclusions {
+    /// Edges the profile excludes are not used.
+    Apply,
+    /// Edges the profile excludes are used, for the fallback route; closed
+    /// edges are still never used.
+    Ignore,
+}
+
+/// A route found by the search, with the numbers of its edges.
+#[derive(Debug, Clone)]
+struct FoundRoute {
+    /// The route.
+    route: Route,
+    /// The numbers of the edges of `route`, in walking order.
+    edge_numbers: Vec<usize>,
+}
+
 /// A node waiting on the open list of the search.
 #[derive(Debug, Clone, Copy)]
 struct OpenNode {
@@ -107,15 +126,27 @@ pub fn find_route(graph: &Graph, request: &RouteRequest) -> RouteResult {
         .iter()
         .filter_map(|key| graph.node_number(key))
         .collect();
-    match cheapest_route(graph, &starts, &goals, request.profile) {
-        Some(route) => RouteResult::Found(route),
-        // TODO: search a fallback with the profile's exclusions ignored, for
-        // `RouteResult::Blocked` (#11).
-        None => RouteResult::Unreachable,
+    let profile = request.profile;
+    if let Some(found) = cheapest_route(graph, &starts, &goals, profile, Exclusions::Apply) {
+        return RouteResult::Found(found.route);
+    }
+    let Some(fallback) = cheapest_route(graph, &starts, &goals, profile, Exclusions::Ignore) else {
+        return RouteResult::Unreachable;
+    };
+    let mut blocking = Vec::new();
+    for &number in &fallback.edge_numbers {
+        let edge = &graph.edge(number).edge;
+        if is_excluded(edge, profile) && !blocking.contains(&edge.key) {
+            blocking.push(edge.key.clone());
+        }
+    }
+    RouteResult::Blocked {
+        fallback: fallback.route,
+        blocking,
     }
 }
 
-/// Finds the cheapest route the profile allows, with A*.
+/// Finds the cheapest route, with A*.
 ///
 /// Every start begins at cost 0. The heuristic is the planar distance to the
 /// nearest goal divided by the walking speed (`docs/routing.md`, "Heuristic
@@ -127,13 +158,15 @@ pub fn find_route(graph: &Graph, request: &RouteRequest) -> RouteResult {
 /// * `graph` - The walking graph.
 /// * `starts` - The numbers of the start nodes.
 /// * `goals` - The numbers of the goal nodes.
-/// * `profile` - The route profile that excludes and weights edges.
+/// * `profile` - The route profile that weights edges, and excludes them
+///   unless `exclusions` is [`Exclusions::Ignore`].
+/// * `exclusions` - Whether the profile's exclusions apply.
 ///
 /// # Returns
 ///
-/// The cheapest route from a start to a goal that uses no closed or excluded
-/// edge, or `None` when there is none, also when `starts` or `goals` is
-/// empty.
+/// The cheapest route from a start to a goal that uses no closed edge, and
+/// no edge the profile excludes when `exclusions` is [`Exclusions::Apply`];
+/// `None` when there is none, also when `starts` or `goals` is empty.
 ///
 /// # Panics
 ///
@@ -143,7 +176,8 @@ fn cheapest_route(
     starts: &[usize],
     goals: &[usize],
     profile: &RouteProfile,
-) -> Option<Route> {
+    exclusions: Exclusions,
+) -> Option<FoundRoute> {
     let goal_positions: Vec<Point> = goals
         .iter()
         .map(|&goal| graph.node(goal).position)
@@ -181,7 +215,7 @@ fn cheapest_route(
             return Some(build_route(graph, &came_from, node, cost_s));
         }
         for arc in graph.arcs_from(node) {
-            let Some(arc_cost_s) = arc_cost_s(graph, arc, profile) else {
+            let Some(arc_cost_s) = arc_cost_s(graph, arc, profile, exclusions) else {
                 continue;
             };
             let next_cost_s = cost_s + arc_cost_s;
@@ -201,14 +235,16 @@ fn cheapest_route(
 
 /// Returns the cost of an arc, if the search may take it.
 ///
-/// An edge may be taken when it is not closed and the profile does not
-/// exclude it; an elevator ride when that holds for every edge it passes.
+/// An edge may be taken when it is not closed and, when the exclusions apply,
+/// the profile does not exclude it; an elevator ride when that holds for
+/// every edge it passes.
 ///
 /// # Arguments
 ///
 /// * `graph` - The walking graph that holds the arc.
 /// * `arc` - The arc.
 /// * `profile` - The route profile.
+/// * `exclusions` - Whether the profile's exclusions apply.
 ///
 /// # Returns
 ///
@@ -217,10 +253,15 @@ fn cheapest_route(
 /// # Panics
 ///
 /// Panics if `arc` is not an arc of `graph`.
-fn arc_cost_s(graph: &Graph, arc: &Arc, profile: &RouteProfile) -> Option<f64> {
+fn arc_cost_s(
+    graph: &Graph,
+    arc: &Arc,
+    profile: &RouteProfile,
+    exclusions: Exclusions,
+) -> Option<f64> {
     let is_usable = |edge: usize| {
         let edge = &graph.edge(edge).edge;
-        !is_closed(edge) && !is_excluded(edge, profile)
+        !is_closed(edge) && (exclusions == Exclusions::Ignore || !is_excluded(edge, profile))
     };
     match arc.via {
         Via::Edge(edge) => is_usable(edge).then(|| edge_cost_s(graph, graph.edge(edge), profile)),
@@ -249,7 +290,8 @@ fn arc_cost_s(graph: &Graph, arc: &Arc, profile: &RouteProfile) -> Option<f64> {
 ///
 /// # Returns
 ///
-/// The route from the start the search left to `goal`.
+/// The route from the start the search left to `goal`, with its edge
+/// numbers.
 ///
 /// # Panics
 ///
@@ -259,7 +301,7 @@ fn build_route(
     came_from: &[Option<(usize, Via)>],
     goal: usize,
     cost_s: f64,
-) -> Route {
+) -> FoundRoute {
     let mut steps = Vec::new();
     let mut node = goal;
     while let Some((previous, via)) = came_from[node] {
@@ -269,6 +311,7 @@ fn build_route(
     steps.reverse();
     let mut nodes = vec![graph.node(node).key.clone()];
     let mut edges = Vec::new();
+    let mut edge_numbers = Vec::new();
     for via in steps {
         let passed: Vec<(usize, usize)> = match via {
             Via::Edge(edge) => {
@@ -295,13 +338,17 @@ fn build_route(
         };
         for (edge, to) in passed {
             edges.push(graph.edge(edge).edge.key.clone());
+            edge_numbers.push(edge);
             nodes.push(graph.node(to).key.clone());
             node = to;
         }
     }
-    Route {
-        nodes,
-        edges,
-        cost_s,
+    FoundRoute {
+        route: Route {
+            nodes,
+            edges,
+            cost_s,
+        },
+        edge_numbers,
     }
 }
