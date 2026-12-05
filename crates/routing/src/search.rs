@@ -7,7 +7,7 @@ use core_types::{Point, RouteProfile};
 
 use crate::cost::{edge_cost_s, ride_cost_s, walking_time_s};
 use crate::filter::{is_closed, is_excluded};
-use crate::graph::{Arc, Graph, Via};
+use crate::graph::{Graph, Hop, Via};
 use crate::route::Route;
 use crate::route_request::RouteRequest;
 use crate::route_result::RouteResult;
@@ -63,6 +63,87 @@ impl Ord for OpenNode {
     /// [`BinaryHeap`] pops the most promising node.
     fn cmp(&self, other: &Self) -> Ordering {
         other.estimate_s.total_cmp(&self.estimate_s)
+    }
+}
+
+/// The progress of one A* search.
+#[derive(Debug, Clone)]
+struct Search {
+    /// For each node, the lowest cost from a start found so far, in seconds;
+    /// infinite for a node not reached yet.
+    costs_s: Vec<f64>,
+    /// For each node reached, the node and the hop's [`Via`] it was reached
+    /// from; `None` for a start and for a node not reached yet.
+    came_from: Vec<Option<(usize, Via)>>,
+    /// The nodes waiting to be expanded.
+    open: BinaryHeap<OpenNode>,
+}
+
+impl Search {
+    /// Starts a search with every start at cost 0.
+    ///
+    /// # Arguments
+    ///
+    /// * `node_count` - The number of nodes of the graph.
+    /// * `starts` - The numbers of the start nodes.
+    /// * `heuristic_s` - The estimate of the cost from a node to the nearest
+    ///   goal, in seconds.
+    ///
+    /// # Returns
+    ///
+    /// The search, with every start on the open list.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a number in `starts` is not below `node_count`.
+    fn new(node_count: usize, starts: &[usize], heuristic_s: impl Fn(usize) -> f64) -> Self {
+        let mut search = Self {
+            costs_s: vec![f64::INFINITY; node_count],
+            came_from: vec![None; node_count],
+            open: BinaryHeap::new(),
+        };
+        for &start in starts {
+            search.reach(start, 0.0, None, &heuristic_s);
+        }
+        search
+    }
+
+    /// Records a way to a node, if it is cheaper than the best one known.
+    ///
+    /// # Arguments
+    ///
+    /// * `node` - The number of the node reached.
+    /// * `cost_s` - The cost of the way from a start, in seconds.
+    /// * `came_from` - The node and the hop's [`Via`] it is reached from;
+    ///   `None` for a start.
+    /// * `heuristic_s` - The estimate of the cost from a node to the nearest
+    ///   goal, in seconds.
+    ///
+    /// # Postconditions
+    ///
+    /// * When `cost_s` is below the best known cost of `node`, it becomes that
+    ///   cost, `came_from` is kept for `node` and `node` is pushed on the open
+    ///   list; otherwise nothing changes.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `node` is not below the node count of the search.
+    fn reach(
+        &mut self,
+        node: usize,
+        cost_s: f64,
+        came_from: Option<(usize, Via)>,
+        heuristic_s: impl Fn(usize) -> f64,
+    ) {
+        if cost_s < self.costs_s[node] {
+            self.costs_s[node] = cost_s;
+            self.came_from[node] = came_from;
+            self.open.push(OpenNode {
+                estimate_s: cost_s + heuristic_s(node),
+                cost_s,
+                node,
+            });
+        }
     }
 }
 
@@ -150,7 +231,7 @@ pub fn find_route(graph: &Graph, request: &RouteRequest) -> RouteResult {
 ///
 /// Every start begins at cost 0. The heuristic is the planar distance to the
 /// nearest goal divided by the walking speed (`docs/routing.md`, "Heuristic
-/// across floors"); every arc costs at least its walking time, so it never
+/// across floors"); every hop costs at least its walking time, so it never
 /// overestimates.
 ///
 /// # Arguments
@@ -182,58 +263,60 @@ fn cheapest_route(
         .iter()
         .map(|&goal| graph.node(goal).position)
         .collect();
-    let heuristic_s = |node: usize| {
-        let position = graph.node(node).position;
-        let nearest_m = goal_positions
-            .iter()
-            .map(|goal| (goal.x - position.x).hypot(goal.y - position.y))
-            .fold(f64::INFINITY, f64::min);
-        walking_time_s(nearest_m, profile)
-    };
+    let heuristic_s =
+        |node: usize| nearest_goal_time_s(graph.node(node).position, &goal_positions, profile);
     let mut is_goal = vec![false; graph.node_count()];
     for &goal in goals {
         is_goal[goal] = true;
     }
-    let mut costs_s = vec![f64::INFINITY; graph.node_count()];
-    let mut came_from: Vec<Option<(usize, Via)>> = vec![None; graph.node_count()];
-    let mut open = BinaryHeap::new();
-    for &start in starts {
-        costs_s[start] = 0.0;
-        open.push(OpenNode {
-            estimate_s: heuristic_s(start),
-            cost_s: 0.0,
-            node: start,
-        });
-    }
-    while let Some(OpenNode { cost_s, node, .. }) = open.pop() {
+    let mut search = Search::new(graph.node_count(), starts, heuristic_s);
+    while let Some(OpenNode { cost_s, node, .. }) = search.open.pop() {
         // A node is pushed again when a cheaper way to it is found; the
         // older, dearer entry is skipped.
-        if cost_s > costs_s[node] {
+        if cost_s > search.costs_s[node] {
             continue;
         }
         if is_goal[node] {
-            return Some(build_route(graph, &came_from, node, cost_s));
+            return Some(build_route(graph, &search.came_from, node, cost_s));
         }
-        for arc in graph.arcs_from(node) {
-            let Some(arc_cost_s) = arc_cost_s(graph, arc, profile, exclusions) else {
+        for hop in graph.hops_from(node) {
+            let Some(hop_cost_s) = hop_cost_s(graph, hop, profile, exclusions) else {
                 continue;
             };
-            let next_cost_s = cost_s + arc_cost_s;
-            if next_cost_s < costs_s[arc.to] {
-                costs_s[arc.to] = next_cost_s;
-                came_from[arc.to] = Some((node, arc.via));
-                open.push(OpenNode {
-                    estimate_s: next_cost_s + heuristic_s(arc.to),
-                    cost_s: next_cost_s,
-                    node: arc.to,
-                });
-            }
+            search.reach(
+                hop.to,
+                cost_s + hop_cost_s,
+                Some((node, hop.via)),
+                heuristic_s,
+            );
         }
     }
     None
 }
 
-/// Returns the cost of an arc, if the search may take it.
+/// Returns the heuristic of the search: the walking time to the nearest goal.
+///
+/// The time covers the planar distance only (`docs/routing.md`, "Heuristic
+/// across floors"), so it never overestimates the cost of a route.
+///
+/// # Arguments
+///
+/// * `position` - The position of the node to estimate from.
+/// * `goal_positions` - The positions of the goal nodes.
+/// * `profile` - The route profile, for its walking speed.
+///
+/// # Returns
+///
+/// The walking time in seconds; infinite when `goal_positions` is empty.
+fn nearest_goal_time_s(position: Point, goal_positions: &[Point], profile: &RouteProfile) -> f64 {
+    let nearest_m = goal_positions
+        .iter()
+        .map(|goal| position.distance_m(goal))
+        .fold(f64::INFINITY, f64::min);
+    walking_time_s(nearest_m, profile)
+}
+
+/// Returns the cost of a hop, if the search may take it.
 ///
 /// An edge may be taken when it is not closed and, when the exclusions apply,
 /// the profile does not exclude it; an elevator ride when that holds for
@@ -241,21 +324,21 @@ fn cheapest_route(
 ///
 /// # Arguments
 ///
-/// * `graph` - The walking graph that holds the arc.
-/// * `arc` - The arc.
+/// * `graph` - The walking graph that holds the hop.
+/// * `hop` - The hop.
 /// * `profile` - The route profile.
 /// * `exclusions` - Whether the profile's exclusions apply.
 ///
 /// # Returns
 ///
-/// The cost in seconds, or `None` when the arc may not be taken.
+/// The cost in seconds, or `None` when the hop may not be taken.
 ///
 /// # Panics
 ///
-/// Panics if `arc` is not an arc of `graph`.
-fn arc_cost_s(
+/// Panics if `hop` is not a hop of `graph`.
+fn hop_cost_s(
     graph: &Graph,
-    arc: &Arc,
+    hop: &Hop,
     profile: &RouteProfile,
     exclusions: Exclusions,
 ) -> Option<f64> {
@@ -263,7 +346,7 @@ fn arc_cost_s(
         let edge = &graph.edge(edge).edge;
         !is_closed(edge) && (exclusions == Exclusions::Ignore || !is_excluded(edge, profile))
     };
-    match arc.via {
+    match hop.via {
         Via::Edge(edge) => is_usable(edge).then(|| edge_cost_s(graph, graph.edge(edge), profile)),
         Via::Ride { ride, .. } => {
             let ride = graph.ride(ride);
@@ -283,7 +366,7 @@ fn arc_cost_s(
 /// # Arguments
 ///
 /// * `graph` - The walking graph.
-/// * `came_from` - For each node reached, the node and the arc's [`Via`] it
+/// * `came_from` - For each node reached, the node and the hop's [`Via`] it
 ///   was reached from; `None` for a start.
 /// * `goal` - The number of the goal reached.
 /// * `cost_s` - The cost of the route, in seconds.
@@ -302,41 +385,13 @@ fn build_route(
     goal: usize,
     cost_s: f64,
 ) -> FoundRoute {
-    let mut steps = Vec::new();
-    let mut node = goal;
-    while let Some((previous, via)) = came_from[node] {
-        steps.push(via);
-        node = previous;
-    }
-    steps.reverse();
+    let (start, steps) = trace_back(came_from, goal);
+    let mut node = start;
     let mut nodes = vec![graph.node(node).key.clone()];
     let mut edges = Vec::new();
     let mut edge_numbers = Vec::new();
     for via in steps {
-        let passed: Vec<(usize, usize)> = match via {
-            Via::Edge(edge) => {
-                let graph_edge = graph.edge(edge);
-                let to = if graph_edge.from == node {
-                    graph_edge.to
-                } else {
-                    graph_edge.from
-                };
-                vec![(edge, to)]
-            }
-            Via::Ride { ride, is_reversed } => {
-                let ride = graph.ride(ride);
-                // Edge i joins stop i and stop i + 1: forwards it leads to
-                // stop i + 1, backwards to stop i.
-                let stops_reached = ride.stops.iter().copied().skip(usize::from(!is_reversed));
-                let passed = ride.edges.iter().copied().zip(stops_reached);
-                if is_reversed {
-                    passed.rev().collect()
-                } else {
-                    passed.collect()
-                }
-            }
-        };
-        for (edge, to) in passed {
+        for (edge, to) in passed_by(graph, via, node) {
             edges.push(graph.edge(edge).edge.key.clone());
             edge_numbers.push(edge);
             nodes.push(graph.node(to).key.clone());
@@ -350,5 +405,77 @@ fn build_route(
             cost_s,
         },
         edge_numbers,
+    }
+}
+
+/// Follows the search back from a goal to the start it left.
+///
+/// # Arguments
+///
+/// * `came_from` - For each node reached, the node and the hop's [`Via`] it
+///   was reached from; `None` for a start.
+/// * `goal` - The number of the goal reached.
+///
+/// # Returns
+///
+/// The number of the start, and the [`Via`] of each hop from it to `goal`,
+/// in walking order.
+///
+/// # Panics
+///
+/// Panics if `goal`, or a node `came_from` leads back to, is not an index of
+/// `came_from`.
+fn trace_back(came_from: &[Option<(usize, Via)>], goal: usize) -> (usize, Vec<Via>) {
+    let mut steps = Vec::new();
+    let mut node = goal;
+    while let Some((previous, via)) = came_from[node] {
+        steps.push(via);
+        node = previous;
+    }
+    steps.reverse();
+    (node, steps)
+}
+
+/// Returns the edges one hop passes, and the node each of them leads to.
+///
+/// An elevator ride passes every elevator edge between its two stops.
+///
+/// # Arguments
+///
+/// * `graph` - The walking graph that holds the hop.
+/// * `via` - What the hop walks.
+/// * `node` - The number of the node the hop leaves.
+///
+/// # Returns
+///
+/// The edge numbers in walking order, each with the number of the node it
+/// leads to; the last of these is the node the hop reaches.
+///
+/// # Panics
+///
+/// Panics if `via` holds a number that is not part of `graph`.
+fn passed_by(graph: &Graph, via: Via, node: usize) -> Vec<(usize, usize)> {
+    match via {
+        Via::Edge(edge) => {
+            let graph_edge = graph.edge(edge);
+            let to = if graph_edge.from == node {
+                graph_edge.to
+            } else {
+                graph_edge.from
+            };
+            vec![(edge, to)]
+        }
+        Via::Ride { ride, is_reversed } => {
+            let ride = graph.ride(ride);
+            // Edge i joins stop i and stop i + 1: forwards it leads to
+            // stop i + 1, backwards to stop i.
+            let stops_reached = ride.stops.iter().copied().skip(usize::from(!is_reversed));
+            let passed = ride.edges.iter().copied().zip(stops_reached);
+            if is_reversed {
+                passed.rev().collect()
+            } else {
+                passed.collect()
+            }
+        }
     }
 }

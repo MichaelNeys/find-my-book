@@ -29,8 +29,8 @@ pub struct Graph {
     edges: Vec<GraphEdge>,
     /// The elevator rides; a ride's number is its index.
     rides: Vec<Ride>,
-    /// For each node, the arcs that leave it.
-    arcs_from: Vec<Vec<Arc>>,
+    /// For each node, the hops that leave it.
+    hops_from: Vec<Vec<Hop>>,
 }
 
 /// A node of the [`Graph`], with what the search needs of it.
@@ -42,6 +42,8 @@ pub(crate) struct GraphNode {
     pub(crate) position: Point,
     /// The `elevation_m` of its level, in metres.
     pub(crate) elevation_m: f64,
+    /// The connector this stop belongs to; set exactly on connector nodes.
+    pub(crate) connector: Option<Key<VerticalConnector>>,
 }
 
 /// An edge of the [`Graph`], with its nodes as numbers.
@@ -67,14 +69,14 @@ pub(crate) struct GraphEdge {
 
 /// One way the search can leave a node.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Arc {
+pub(crate) struct Hop {
     /// The number of the node it leads to.
     pub(crate) to: usize,
     /// What it walks.
     pub(crate) via: Via,
 }
 
-/// What an [`Arc`] walks.
+/// What a [`Hop`] walks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Via {
     /// An edge other than an elevator edge, by number.
@@ -160,7 +162,7 @@ impl Graph {
             .map(|(number, node)| (node.key.clone(), number))
             .collect();
         let mut graph = Self {
-            arcs_from: vec![Vec::new(); nodes.len()],
+            hops_from: vec![Vec::new(); nodes.len()],
             nodes,
             node_numbers,
             edges: Vec::new(),
@@ -172,10 +174,10 @@ impl Graph {
             .map(|connector| (&connector.key, connector))
             .collect();
         for edge in &snapshot.edges {
-            let graph_edge = graph.graph_edge(edge, snapshot, &connectors)?;
+            let graph_edge = graph.graph_edge(edge, &connectors)?;
             graph.edges.push(graph_edge);
         }
-        graph.add_edge_arcs();
+        graph.add_edge_hops();
         for connector in &snapshot.vertical_connectors {
             graph.add_rides(connector);
         }
@@ -225,7 +227,7 @@ impl Graph {
     ///
     /// # Arguments
     ///
-    /// * `number` - The number of the edge, as an [`Arc`] or a [`Ride`] holds
+    /// * `number` - The number of the edge, as a [`Hop`] or a [`Ride`] holds
     ///   it.
     ///
     /// # Returns
@@ -243,7 +245,7 @@ impl Graph {
     ///
     /// # Arguments
     ///
-    /// * `number` - The number of the ride, as an [`Arc`] holds it.
+    /// * `number` - The number of the ride, as a [`Hop`] holds it.
     ///
     /// # Returns
     ///
@@ -256,7 +258,7 @@ impl Graph {
         &self.rides[number]
     }
 
-    /// Returns the arcs that leave a node.
+    /// Returns the hops that leave a node.
     ///
     /// A two-way edge leaves both its nodes, a `one_way` edge only its
     /// `from_node`. Elevator edges only appear inside rides.
@@ -267,13 +269,13 @@ impl Graph {
     ///
     /// # Returns
     ///
-    /// The arcs, closed and excluded ones included.
+    /// The hops, closed and excluded ones included.
     ///
     /// # Panics
     ///
     /// Panics if `number` is not below [`Graph::node_count`].
-    pub(crate) fn arcs_from(&self, number: usize) -> &[Arc] {
-        &self.arcs_from[number]
+    pub(crate) fn hops_from(&self, number: usize) -> &[Hop] {
+        &self.hops_from[number]
     }
 
     /// Turns a snapshot edge into a graph edge.
@@ -281,7 +283,6 @@ impl Graph {
     /// # Arguments
     ///
     /// * `edge` - The edge of the snapshot.
-    /// * `snapshot` - The snapshot it comes from.
     /// * `connectors` - The vertical connectors of the snapshot, by key.
     ///
     /// # Returns
@@ -296,15 +297,16 @@ impl Graph {
     fn graph_edge(
         &self,
         edge: &Edge,
-        snapshot: &Snapshot,
         connectors: &HashMap<&Key<VerticalConnector>, &VerticalConnector>,
     ) -> Result<GraphEdge, GraphError> {
         let from = self.known_node(edge, &edge.from_node)?;
         let to = self.known_node(edge, &edge.to_node)?;
-        let (from_position, to_position) = (self.nodes[from].position, self.nodes[to].position);
+        let (from_node, to_node) = (&self.nodes[from], &self.nodes[to]);
+        let (from_position, to_position) = (from_node.position, to_node.position);
         let (connector, time_per_m_s) = match edge.kind {
             EdgeKind::Stairs | EdgeKind::Elevator => {
-                let connector = edge_connector(edge, snapshot, connectors)?;
+                let stops = (from_node.connector.as_ref(), to_node.connector.as_ref());
+                let connector = edge_connector(edge, stops, connectors)?;
                 (Some(connector.key.clone()), connector.time_per_m_s)
             }
             _ => (None, None),
@@ -313,7 +315,7 @@ impl Graph {
             edge: edge.clone(),
             from,
             to,
-            length_m: (to_position.x - from_position.x).hypot(to_position.y - from_position.y),
+            length_m: from_position.distance_m(&to_position),
             connector,
             time_per_m_s,
         })
@@ -341,24 +343,24 @@ impl Graph {
             })
     }
 
-    /// Adds the arcs of every edge that is not an elevator edge.
+    /// Adds the hops of every edge that is not an elevator edge.
     ///
     /// # Postconditions
     ///
     /// * Every such edge leaves its `from_node`, and its `to_node` too unless
     ///   it is `one_way`.
-    fn add_edge_arcs(&mut self) {
+    fn add_edge_hops(&mut self) {
         for (number, graph_edge) in self.edges.iter().enumerate() {
             if graph_edge.edge.kind == EdgeKind::Elevator {
                 continue;
             }
             let via = Via::Edge(number);
-            self.arcs_from[graph_edge.from].push(Arc {
+            self.hops_from[graph_edge.from].push(Hop {
                 to: graph_edge.to,
                 via,
             });
             if !graph_edge.edge.one_way {
-                self.arcs_from[graph_edge.to].push(Arc {
+                self.hops_from[graph_edge.to].push(Hop {
                     to: graph_edge.from,
                     via,
                 });
@@ -405,6 +407,7 @@ fn graph_nodes(snapshot: &Snapshot) -> Result<Vec<GraphNode>, GraphError> {
                     y: node.y,
                 },
                 elevation_m,
+                connector: node.connector.clone(),
             })
         })
         .collect()
@@ -414,8 +417,9 @@ fn graph_nodes(snapshot: &Snapshot) -> Result<Vec<GraphNode>, GraphError> {
 ///
 /// # Arguments
 ///
-/// * `edge` - The edge; both its nodes are in `snapshot`.
-/// * `snapshot` - The snapshot it comes from.
+/// * `edge` - The edge.
+/// * `stops` - The connector of its `from_node` and of its `to_node`, each
+///   `None` for a node that is not a connector stop.
 /// * `connectors` - The vertical connectors of the snapshot, by key.
 ///
 /// # Returns
@@ -430,17 +434,13 @@ fn graph_nodes(snapshot: &Snapshot) -> Result<Vec<GraphNode>, GraphError> {
 ///   another kind, or lacks the times the cost function needs.
 fn edge_connector<'a>(
     edge: &Edge,
-    snapshot: &Snapshot,
+    stops: (
+        Option<&Key<VerticalConnector>>,
+        Option<&Key<VerticalConnector>>,
+    ),
     connectors: &HashMap<&Key<VerticalConnector>, &'a VerticalConnector>,
 ) -> Result<&'a VerticalConnector, GraphError> {
-    let stop_of = |key: &Key<Node>| {
-        snapshot
-            .nodes
-            .iter()
-            .find(|node| node.key == *key)
-            .and_then(|node| node.connector.as_ref())
-    };
-    let connector = match (stop_of(&edge.from_node), stop_of(&edge.to_node)) {
+    let connector = match stops {
         (Some(from), Some(to)) if from == to => connectors.get(from).copied(),
         _ => None,
     };

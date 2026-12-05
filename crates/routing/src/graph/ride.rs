@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 
 use core_types::{ConnectorKind, EdgeKind, Key, VerticalConnector};
 
-use super::{Arc, Graph, Via};
+use super::{Graph, Hop, Via};
 
 /// A ride between two stops of one elevator, over the elevator edges between
 /// them.
@@ -40,7 +40,7 @@ impl Graph {
     ///
     /// # Postconditions
     ///
-    /// * Every ride is in `self.rides`, with its arcs in `self.arcs_from`.
+    /// * Every ride is in `self.rides`, with its hops in `self.hops_from`.
     pub(super) fn add_rides(&mut self, connector: &VerticalConnector) {
         if connector.kind != ConnectorKind::Elevator {
             return;
@@ -103,7 +103,7 @@ impl Graph {
         links
     }
 
-    /// Adds a ride and the arcs it allows.
+    /// Adds a ride and the hops it allows.
     ///
     /// # Arguments
     ///
@@ -130,7 +130,7 @@ impl Graph {
         };
         let (is_forward_walkable, is_backward_walkable) = (walkable(false), walkable(true));
         if is_forward_walkable {
-            self.arcs_from[first].push(Arc {
+            self.hops_from[first].push(Hop {
                 to: last,
                 via: Via::Ride {
                     ride: number,
@@ -139,7 +139,7 @@ impl Graph {
             });
         }
         if is_backward_walkable {
-            self.arcs_from[last].push(Arc {
+            self.hops_from[last].push(Hop {
                 to: first,
                 via: Via::Ride {
                     ride: number,
