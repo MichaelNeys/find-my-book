@@ -29,29 +29,34 @@ flowchart LR
 
 ## Cost function
 
-Cost in **seconds**, not metres, so walking, stairs and elevators are comparable:
+Cost in **seconds**, not metres, so walking, stairs and elevators are comparable. $v$ is the profile's `walking_speed_m_s`, $\Delta z$ the difference in `elevation_m` between the levels of the two nodes:
 
 | Edge | Cost |
 | --- | --- |
-| corridor, step, ramp | `length_m / walking_speed_m_s × cost_factor`, with the walking speed of the route profile |
-| door | length + a fixed penalty of a few seconds (higher for a manual door in the wheelchair profile) |
-| stairs | `level_time_s` per floor (set per connector) |
-| elevator | `wait_time_s` + `level_time_s` per floor (set per connector) + the profile's `elevator_penalty_s` |
+| corridor, step, ramp | `length_m` / $v$ × `cost_factor`; a cross-level ramp too, because walking up the slope is what it costs |
+| door | `length_m` / $v$ × `cost_factor`, plus a penalty by `door_type`: nothing for `open`, the profile's `door_penalty_s` for `automatic`, its `manual_door_penalty_s` for `manual` |
+| stairs | `time_per_m_s` × $\Delta z$ (set per connector) |
+| elevator ride | `wait_time_s` + `time_per_m_s` × $\Delta z$ (set per connector) + the profile's `elevator_penalty_s` |
+
+`length_m` is the planar length of every edge ([data model](data-model.md#design-rules)). The cost of a stairs edge or an elevator ride is never less than its walking time: the router takes the maximum of the cost above and `length_m` / $v$ (for a ride, the sum of the `length_m` of the edges it passes). This keeps the [heuristic](#heuristic-across-floors) admissible.
+
+**Elevator rides.** The wait and the profile's penalty are paid once per ride, not on every elevator edge between stops. The router's graph therefore has one ride between each pair of stops of the same elevator, with the height difference between those two stops; it replaces the separate elevator edges in the search. A ride is unusable when one of the elevator edges it passes is closed, under an active closure or excluded by the profile. A route still lists the underlying edges, so directions and the map show every stop passed.
 
 ## Heuristic across floors
 
 Because all floors share the same (x, y) origin:
 
 $$
-h(n) = \min_{g \in G} \left( \frac{d_{xy}(n, g)}{v_{max}} + |z_n - z_g| \cdot c_{z,min} \right)
+h(n) = \min_{g \in G} \frac{d_{xy}(n, g)}{v_{max}}
 $$
 
 - $d_{xy}$: straight-line distance in the plane;
-- $v_{max}$: the walking speed of the profile; because `cost_factor >= 1`, no edge is faster than that;
-- $c_{z,min}$: the cheapest vertical cost per metre of height difference (stairs or elevator);
+- $v_{max}$: the walking speed of the profile;
 - $G$: the set of goal nodes.
 
-This is always an underestimate (admissible), so A\* stays optimal.
+This is always an underestimate (admissible), so A\* stays optimal: every edge costs at least `length_m` / $v_{max}$, because `cost_factor >= 1`, penalties are never negative and stairs and elevators are taken as at least their walking time ([cost function](#cost-function)), and `length_m` equals $d_{xy}$ between its two nodes. For the same reason $h$ is also consistent, so a node closed by A\* never needs to be reopened.
+
+There is no height term. An earlier version added $|z_n - z_g| \cdot c_{z,min}$, with $c_{z,min}$ the cheapest vertical cost per metre. A ramp, however, gains height for its walking time alone, which the planar term already counts, so the height term could overestimate. In a building with a ramp the only safe $c_{z,min}$ is 0, so the term adds nothing.
 
 ## Route profiles
 
@@ -62,6 +67,8 @@ Profiles filter and weight edges at search time, without modifying the graph. Th
 | Default | closed edges | elevator (small penalty, so people who can walk take the stairs) |
 | Wheelchair | stairs, steps, ramps above the maximum slope, edges narrower than the minimum width | manual doors |
 | Step-free (walker, pushchair) | stairs and steps | steep ramps |
+
+Door penalties in the demo profiles (`door_penalty_s` / `manual_door_penalty_s`): default 2 / 4 s, wheelchair 2 / 15 s, step-free 2 / 8 s.
 
 ### When no accessible route exists
 
@@ -120,4 +127,4 @@ The router is built and tested first on a hand-made test building (phase 2). Min
 - with several access points, the nearest one wins;
 - an active closure reroutes the path; after `valid_to` it no longer does;
 - a temporary `placement` overrides the permanent one while it is active;
-- the heuristic never overestimates (property test: A\* cost = Dijkstra cost).
+- the heuristic never overestimates: a property test (`proptest`, a dev-dependency of `routing`) checks that the A\* cost equals the Dijkstra cost on generated graphs.

@@ -24,9 +24,11 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | Ramp | `edge` with `kind = ramp` | Sloped connection, within or between levels |
 | Elevator | `edge` with `kind = elevator` | Connection between the stops of one elevator |
 | Vertical connector | `vertical_connector` | Groups the nodes of one stairwell, elevator or ramp across levels |
-| Time per level, waiting time | `level_time_s`, `wait_time_s` | Cost of a vertical connector: seconds to climb or ride one level, and the average wait for an elevator |
+| Time per metre, waiting time | `time_per_m_s`, `wait_time_s` | Cost of a vertical connector: seconds to climb or ride one metre of height difference, and the average wait for an elevator, paid once per ride |
 | Route profile | `route_profile` | Rules that exclude or weight edges (default, wheelchair, step-free) |
 | Walking speed | `route_profile.walking_speed_m_s` | Speed in m/s on corridors, steps and ramps for a profile |
+| Elevator ride | — | One trip in an elevator between two of its stops, possibly passing others; the router's graph has one per pair of stops, so the wait is paid once |
+| Door penalty | `route_profile.door_penalty_s`, `route_profile.manual_door_penalty_s` | Extra seconds a profile adds for passing an automatic or a manual door |
 | Closure | `closure` | Temporarily unusable edges or zones (works, exhibition) |
 | Closed edge | `closure_edge` | One edge that a closure blocks |
 | Retired QR code | `qr_code` with `retired_at` | A code that was unassigned or whose node was deleted; kept, and never changed again, so it is never reused |

@@ -71,7 +71,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 | --- | --- | --- |
 | `node` | id, level_id, x, y, kind, label?, connector_id? | Junction, access point, door, stair or elevator stop, entrance |
 | `edge` | id, from_node, to_node, kind, length_m, length_override_m?, width_m, step_count, slope_pct, door_type?, one_way, cost_factor, status | Physical properties; accessibility is derived per profile |
-| `vertical_connector` | id, building_id, kind (stairs/elevator/ramp), name, level_time_s?, wait_time_s? | Groups the nodes of one elevator, stairwell or ramp across levels; `level_time_s` is the time per level (stairs and elevators), `wait_time_s` the average wait (elevators only) |
+| `vertical_connector` | id, building_id, kind (stairs/elevator/ramp), name, time_per_m_s?, wait_time_s? | Groups the nodes of one elevator, stairwell or ramp across levels; `time_per_m_s` is the time per metre of height difference (stairs and elevators), `wait_time_s` the average wait (elevators only) |
 | `qr_code` | code (PK), building_id, node_id?, printed_at?, retired_at? | A node can have several codes. A code is never reused: when it is unassigned or its node is deleted, the row stays with `node_id` empty and `retired_at` set, so the PWA can say the code is no longer valid in that building. A printed sticker that is not assigned yet has neither a node nor `retired_at` |
 
 `node.kind` is one of: `junction`, `entrance`, `door`, `access_point`, `connector`. A stop of a stairwell, elevator or ramp is a `connector` node with a `connector_id`; the connector says which of the three it is.
@@ -89,7 +89,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 
 | Table | Key fields | Purpose |
 | --- | --- | --- |
-| `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct?, min_width_m?, elevator_penalty_s, walking_speed_m_s | Default, wheelchair, step-free; thresholds and walking speed per organisation |
+| `route_profile` | id, tenant_id, name, allow_steps, allow_stairs, max_slope_pct?, min_width_m?, elevator_penalty_s, door_penalty_s, manual_door_penalty_s, walking_speed_m_s | Default, wheelchair, step-free; thresholds, penalties in seconds and walking speed per organisation |
 | `closure` | id, level_id, polygon?, reason, valid_from, valid_to | Works, temporary exhibition |
 | `closure_edge` | closure_id, edge_id | The edges a closure blocks: listed by hand, or flagged when an exhibition polygon is published |
 | `plan_revision` | id, building_id, version, status (draft/published), author, published_at? | Version control of the floor plan |
@@ -97,7 +97,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 ## Design rules
 
 - **Units in metres, one origin per building.** All levels of a building share the same (x, y) system, so the elevator shaft has the same coordinates on floors 2 and 3. This makes the A\* heuristic usable across floors.
-- **`length_m` is computed, not typed in.** It is always the straight-line distance in the plane (x, y) between both nodes: `Snapshot::edge_length_m` in `core` computes it, and `seed` writes it. Level elevation plays no part. This planar length is provisional: it holds until phase 2 decides whether a cross-level ramp includes the height difference ([roadmap: open questions](roadmap.md#open-questions)). `length_override_m` is a separate stored value that only `stairs` and `elevator` edges may have ([constraints](#constraints-in-the-schema)); it does not change `length_m`. How the router turns these values into a cost is in [routing](routing.md#cost-function).
+- **`length_m` is computed, not typed in.** It is always the straight-line distance in the plane (x, y) between both nodes: `Snapshot::edge_length_m` in `core` computes it, and `seed` writes it. Level elevation plays no part, also not for a cross-level ramp: at an 8.3% slope the 3D length is only about 0.35% longer ([ADR 0008](adr/0008-router-cost-model.md)). `length_override_m` is a separate stored value that only `stairs` and `elevator` edges may have ([constraints](#constraints-in-the-schema)); it does not change `length_m`. How the router turns these values into a cost is in [routing](routing.md#cost-function).
 - **One database for all tenants.** Every table belongs to a tenant, directly (`tenant_id`) or through its building; every query is scoped to one tenant ([ADR 0007](adr/0007-one-database-for-all-tenants.md)).
 - **Generic names in the schema, domain terms in the UI.** `rack`/`item` also cover a warehouse shelving unit or a museum display case. A tenant picks its own labels.
 
@@ -118,7 +118,7 @@ The schema itself rejects data that would make a route wrong, so neither the edi
 | Stairs are never step-free, so never wheelchair accessible | `step` and `stairs` edges have `step_count > 0`; every other kind has `step_count = 0` |
 | The A\* heuristic never overestimates | `cost_factor >= 1` |
 | A door edge says what kind of door it is | `door_type` is set exactly on `door` edges |
-| Stairs and elevators have a cost per level; only elevators have a wait | `level_time_s` and `wait_time_s` checked against `vertical_connector.kind` |
+| Stairs and elevators have a cost per metre of height; only elevators have a wait | `time_per_m_s` and `wait_time_s` checked against `vertical_connector.kind` |
 | A time window ends after it starts | `valid_to > valid_from` |
 | Times are real UTC times | The value must equal SQLite's canonical form of itself, `strftime('%Y-%m-%dT%H:%M:%SZ', value)`; an impossible date or time (`2026-02-31`, `29:59`) or another format (an offset, fractions, no `Z`) is rejected |
 | An aisle letter, a profile name, an external ID and a plan version are unique where they are looked up | `UNIQUE(level_id, code)` on `aisle`, `UNIQUE(tenant_id, name)` on `route_profile`, `UNIQUE(tenant_id, external_id)` on `item`, `UNIQUE(building_id, version)` on `plan_revision` |
@@ -141,7 +141,7 @@ Rules that span several rows cannot be expressed as a constraint. They are check
 - a rack's aisle is on the rack's own level;
 - an access point's node is on the rack's level;
 - both nodes of an edge are in the same building; a `stairs`, `elevator` or cross-level `ramp` edge connects nodes on different levels, every other edge nodes on one level;
-- a `stairs` or `elevator` edge connects two connector nodes of **one** connector of the same kind, so its `level_time_s` and `wait_time_s` are known;
+- a `stairs` or `elevator` edge connects two connector nodes of **one** connector of the same kind, so its `time_per_m_s` and `wait_time_s` are known;
 - a connector node is in the same building as its connector;
 - an access point's node has `kind = access_point`;
 - a QR code's node is in the code's building;
@@ -155,7 +155,7 @@ A level gets a decimal ordinal (`ordinal`), unique per building and separate fro
 | --- | --- |
 | `ordinal` | Sort and uniqueness key: –1, 0, 1, 2, 3, 3.5, 4. `UNIQUE(building_id, ordinal)` rejects a second floor 4. |
 | `name` | What the visitor sees: "Basement", "Ground floor", "Mezzanine 3½" |
-| `elevation_m` | Height above the ground floor; needed for unequal floor heights and for the heuristic |
+| `elevation_m` | Height above the ground floor; gives the height difference that stairs and elevators cost, also with unequal floor heights |
 | `outline` | Own outline; a mezzanine is often a small area |
 
 **Adding in the editor.** "Floor above X" proposes the next free integer; if that already exists, the editor offers the midpoint (e.g. 3.5) or a free decimal. Do not renumber existing floors: ordinals appear on signage and in route directions.
@@ -167,7 +167,7 @@ Stairs, elevators and ramps are ordinary nodes and edges, grouped in a `vertical
 - **Stairwell** with a landing: nodes on 3, 3.5 and 4, stair edges 3↔3.5 and 3.5↔4. Stairs always have steps and are never wheelchair accessible.
 - **Ramp** to a half floor: a `ramp` edge between 3 and 3.5, with length and slope. If it runs next to the stairs, there are simply two parallel edges to choose from.
 - **Elevator**: nodes only on the floors where it stops. If 3.5 is reachable neither by elevator nor by ramp, the mezzanine is unreachable for wheelchair users, and validation shows this.
-- **Cost** of a vertical edge is a time: `level_time_s` per floor for stairs, `wait_time_s` plus `level_time_s` per floor for an elevator, and length divided by the profile's `walking_speed_m_s` for a ramp. The administrator sets the values per connector.
+- **Cost** of a vertical edge is a time: `time_per_m_s` times the difference in `elevation_m` for stairs, `wait_time_s` plus `time_per_m_s` times the height difference for an elevator ride (the wait is paid once per ride, not per stop passed), and `length_m` divided by the profile's `walking_speed_m_s`, times `cost_factor`, for a ramp. The administrator sets the values per connector; the full rules are in [routing](routing.md#cost-function).
 
 ## Accessibility
 
@@ -181,7 +181,7 @@ Wheelchair accessibility is not a checkbox but a derivation: the administrator r
 | Ramp within one floor | `ramp` edge on the same level | Same |
 | Elevator | `elevator` edges between the stops of one connector | Yes, only on floors where it stops |
 | Narrow passage (also caused by a table in the aisle) | `width_m` on the edge (effective width) | No if narrower than the minimum width |
-| Door | `door_type`: open, automatic, manual | Yes; a manual door possibly with a penalty |
+| Door | `door_type`: open, automatic, manual | Yes; an automatic or manual door costs the profile's `door_penalty_s` or `manual_door_penalty_s` |
 
 **A step is its own edge, not a property of a whole corridor.** Split the corridor where the step is: node before, node after, short `step` edge in between. The rest of the corridor stays usable, and a ramp next to the step is a parallel edge.
 

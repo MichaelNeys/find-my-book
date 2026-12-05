@@ -11,6 +11,7 @@ Each ADR records one decision: the context, the decision, the alternatives consi
 | [0005](0005-svg-floor-plan.md) | Floor plan and editor in SVG | Accepted |
 | [0006](0006-generic-schema-tenant-labels.md) | Generic schema, library terms only in the UI | Accepted |
 | [0007](0007-one-database-for-all-tenants.md) | One database for all tenants | Accepted |
+| [0008](0008-router-cost-model.md) | Router cost model: heuristic without height term, vertical cost per metre, wait once per ride, door penalties | Accepted |
 
 ## Template
 
