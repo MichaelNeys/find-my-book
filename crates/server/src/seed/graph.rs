@@ -81,7 +81,7 @@ async fn insert_connector(
         building_id,
         kind,
         connector.name,
-        connector.level_time_s,
+        connector.time_per_m_s,
         connector.wait_time_s,
     )
     .fetch_one(connection)

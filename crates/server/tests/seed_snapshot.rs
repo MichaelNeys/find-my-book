@@ -169,14 +169,68 @@ async fn seed_snapshot_stores_route_profile_values() {
 
     seed::seed_snapshot(&pool, &snapshot).await.unwrap();
 
-    let wheelchair: (i64, i64, Option<f64>, Option<f64>, f64, f64) = sqlx::query_as(
+    let wheelchair: (i64, i64, Option<f64>, Option<f64>, f64, f64, f64, f64) = sqlx::query_as(
         "SELECT allow_steps, allow_stairs, max_slope_pct, min_width_m, elevator_penalty_s, \
-         walking_speed_m_s FROM route_profile WHERE name = 'wheelchair'",
+         door_penalty_s, manual_door_penalty_s, walking_speed_m_s FROM route_profile \
+         WHERE name = 'wheelchair'",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(wheelchair, (0, 0, Some(5.0), Some(0.9), 0.0, 1.0));
+    assert_eq!(
+        wheelchair,
+        (0, 0, Some(5.0), Some(0.9), 0.0, 2.0, 15.0, 1.0)
+    );
+}
+
+/// Checks that every route profile keeps both door penalties of the fixture.
+#[tokio::test]
+async fn seed_snapshot_stores_door_penalties() {
+    let pool = fresh_database().await;
+    let snapshot = test_building();
+
+    seed::seed_snapshot(&pool, &snapshot).await.unwrap();
+
+    let penalties: Vec<(String, f64, f64)> = sqlx::query_as(
+        "SELECT name, door_penalty_s, manual_door_penalty_s FROM route_profile ORDER BY name",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        penalties,
+        [
+            ("default".to_owned(), 2.0, 4.0),
+            ("step_free".to_owned(), 2.0, 8.0),
+            ("wheelchair".to_owned(), 2.0, 15.0)
+        ]
+    );
+}
+
+/// Checks that every vertical connector keeps its time per metre and waiting
+/// time: 4.3 s/m for the stairs, 2.3 s/m and a 20 s wait for the lift, none
+/// for the ramp.
+#[tokio::test]
+async fn seed_snapshot_stores_connector_times() {
+    let pool = fresh_database().await;
+    let snapshot = test_building();
+
+    seed::seed_snapshot(&pool, &snapshot).await.unwrap();
+
+    let times: Vec<(String, Option<f64>, Option<f64>)> = sqlx::query_as(
+        "SELECT name, time_per_m_s, wait_time_s FROM vertical_connector ORDER BY name",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        times,
+        [
+            ("Lift".to_owned(), Some(2.3), Some(20.0)),
+            ("Main stairs".to_owned(), Some(4.3), None),
+            ("Mezzanine ramp".to_owned(), None, None)
+        ]
+    );
 }
 
 /// Checks that a profile the tenant already has is kept, not duplicated or overwritten.

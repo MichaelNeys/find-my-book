@@ -81,9 +81,9 @@ impl Snapshot {
                 ConnectorKind::Stairs | ConnectorKind::Elevator
             );
             rule(
-                has_levels == connector.level_time_s.is_some_and(|time_s| time_s > 0.0),
+                has_levels == connector.time_per_m_s.is_some_and(|time_s| time_s > 0.0),
                 owner,
-                "stairs and elevators have a time per level above 0 s, ramps none",
+                "stairs and elevators have a time per meter above 0 s, ramps none",
             )?;
             rule(
                 (connector.kind == ConnectorKind::Elevator)

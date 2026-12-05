@@ -174,3 +174,58 @@ fn fixture_test_building_has_route_profiles() {
 
     assert_eq!(names, ["default", "wheelchair", "step_free"]);
 }
+
+/// Checks that the stairs and the lift have the times per metre of ADR 0008,
+/// only the lift has a wait, and the ramp has neither.
+#[test]
+fn fixture_test_building_has_connector_times() {
+    let snapshot = test_building();
+
+    let times: Vec<(&str, Option<f64>, Option<f64>)> = snapshot
+        .vertical_connectors
+        .iter()
+        .map(|connector| {
+            (
+                connector.key.as_str(),
+                connector.time_per_m_s,
+                connector.wait_time_s,
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        times,
+        [
+            ("main-stairs", Some(4.3), None),
+            ("lift", Some(2.3), Some(20.0)),
+            ("mezzanine-ramp", None, None)
+        ]
+    );
+}
+
+/// Checks that every profile has the automatic and manual door penalties of ADR 0008.
+#[test]
+fn fixture_test_building_has_door_penalties() {
+    let snapshot = test_building();
+
+    let penalties: Vec<(&str, f64, f64)> = snapshot
+        .route_profiles
+        .iter()
+        .map(|profile| {
+            (
+                profile.name.as_str(),
+                profile.door_penalty_s,
+                profile.manual_door_penalty_s,
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        penalties,
+        [
+            ("default", 2.0, 4.0),
+            ("wheelchair", 2.0, 15.0),
+            ("step_free", 2.0, 8.0)
+        ]
+    );
+}

@@ -23,6 +23,12 @@ pub struct RouteProfile {
     /// Extra cost of an elevator ride, in seconds.
     #[serde(default)]
     pub elevator_penalty_s: f64,
+    /// Extra cost of passing an automatic door, in seconds; at least 0.
+    #[serde(default)]
+    pub door_penalty_s: f64,
+    /// Extra cost of passing a manual door, in seconds; at least 0.
+    #[serde(default)]
+    pub manual_door_penalty_s: f64,
     /// Walking speed on corridors, steps and ramps, in m/s.
     pub walking_speed_m_s: f64,
 }
