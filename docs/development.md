@@ -39,7 +39,7 @@ The containers run as a non-root user, so files they write into the bind mount (
 | `DATABASE_URL` | server, `seed`, `sqlx-cli`, `cargo sqlx prepare` | `sqlite:data/fmx.sqlite` | The SQLite database; `cargo sqlx prepare` points it at a scratch database ([common commands](#common-commands)) |
 | `PORT` | server | `8080` | Port the API listens on |
 | `RUST_LOG` | server | `info` | Log filter, e.g. `info,server=debug` |
-| `SQLX_OFFLINE` | `backend` and `wasm` in compose, CI | `true` | Check the `query!` macros against the committed `.sqlx/` cache, so a build never needs a database |
+| `SQLX_OFFLINE` | `backend` in compose, CI | `true` | Check the `query!` macros against the committed `.sqlx/` cache, so a build never needs a database |
 | `API_URL` | frontend dev server | `http://localhost:8080` | Where Vite proxies `/api` to |
 
 Our own settings get the `FMX_` prefix ([conventions](conventions.md#33-names-outside-the-code)); there are none yet.
@@ -196,6 +196,6 @@ GitHub Actions ([`.github/workflows/main.yml`](../.github/workflows/main.yml)) r
 
 Notes:
 
-- `sqlx` checks the `query!` macros against the schema at compile time, but CI has no database. The committed `.sqlx/` cache takes its place: CI and the compose services build with `SQLX_OFFLINE=true`. After changing a query or a migration, refresh the cache with `cargo sqlx prepare` ([common commands](#common-commands)).
+- `sqlx` checks the `query!` macros against the schema at compile time, but CI has no database. The committed `.sqlx/` cache takes its place: CI and the `backend` service build with `SQLX_OFFLINE=true`. After changing a query or a migration, refresh the cache with `cargo sqlx prepare` ([common commands](#common-commands)).
 - Once the frontend imports the WebAssembly package, the `frontend` job must build it first (or take it over as an artifact from the `rust` job).
 - CI must pass before a pull request is merged into `main`.
