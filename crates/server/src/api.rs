@@ -28,8 +28,9 @@ mod tests {
     use axum::http::{Request, StatusCode};
     use tower::ServiceExt;
 
+    use server::database;
+
     use super::*;
-    use crate::database;
 
     /// Checks that `/api/health` is routed to the health handler.
     #[tokio::test]

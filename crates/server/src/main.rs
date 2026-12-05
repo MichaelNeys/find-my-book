@@ -11,13 +11,14 @@
 #![deny(unsafe_code)]
 
 mod api;
-mod database;
 
 use std::env::{self, VarError};
 use std::net::{Ipv4Addr, SocketAddr};
 
 use anyhow::Context;
 use tracing_subscriber::EnvFilter;
+
+use server::database;
 
 /// Port the server listens on when `PORT` is not set.
 const DEFAULT_PORT: u16 = 8080;
