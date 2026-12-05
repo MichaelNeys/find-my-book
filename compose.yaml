@@ -20,6 +20,9 @@ services:
       # Created on first start; the server runs the migrations itself.
       DATABASE_URL: sqlite:data/fmx.sqlite
       RUST_LOG: info,server=debug
+      # Check the sqlx query! macros against the committed .sqlx/ cache, so the
+      # build needs no database; `cargo sqlx prepare` overrides it.
+      SQLX_OFFLINE: "true"
     volumes:
       - .:/app
       # Each Rust service has its own registry: Cargo's download lock does not
@@ -36,6 +39,9 @@ services:
     command: >
       cargo watch -w crates/wasm -w crates/routing -w crates/core
       -s "wasm-pack build crates/wasm --dev --target web --out-dir ../../frontend/src/lib/wasm"
+    environment:
+      # As for backend: the query! macros use the .sqlx/ cache, not a database.
+      SQLX_OFFLINE: "true"
     volumes:
       - .:/app
       - wasm-registry:/usr/local/cargo/registry
