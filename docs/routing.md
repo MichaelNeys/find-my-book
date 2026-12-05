@@ -13,6 +13,8 @@ The router lives in the `routing` crate and runs both on the server and in the b
 
 A\* searches towards all those goal nodes at once; the nearest access point wins. If an item has copies in different racks, all their access points join the same goal set.
 
+A start or goal node that is not in the graph is skipped. The result is `Unreachable` only when none of the start nodes or none of the goal nodes is known.
+
 Only a table or display, with one access point per free side (2–4), gives more than one start node; those are then all pushed onto the open list with cost 0 (multi-source A\*). The heuristic is unaffected, because it only depends on the goals.
 
 ```mermaid
@@ -40,6 +42,8 @@ Cost in **seconds**, not metres, so walking, stairs and elevators are comparable
 
 `length_m` is the planar length of every edge ([data model](data-model.md#design-rules)). The cost of a stairs edge or an elevator ride is never less than its walking time: the router takes the maximum of the cost above and `length_m` / $v$ (for a ride, the sum of the `length_m` of the edges it passes). This keeps the [heuristic](#heuristic-across-floors) admissible.
 
+`length_override_m` plays no part in the cost, also not in that walking-time minimum. `cost_factor` applies to corridors, steps, ramps and doors only, not to stairs or elevator rides; a door penalty is added after the factor, so it is not multiplied.
+
 **Elevator rides.** The wait and the profile's penalty are paid once per ride, not on every elevator edge between stops. The router's graph therefore has one ride between each pair of stops of the same elevator, with the height difference between those two stops; it replaces the separate elevator edges in the search. A ride is unusable when one of the elevator edges it passes is closed, under an active closure or excluded by the profile. A route still lists the underlying edges, so directions and the map show every stop passed.
 
 ## Heuristic across floors
@@ -65,14 +69,16 @@ Profiles filter and weight edges at search time, without modifying the graph. Th
 | Profile | Excludes | Weights more heavily |
 | --- | --- | --- |
 | Default | closed edges | elevator (small penalty, so people who can walk take the stairs) |
-| Wheelchair | stairs, steps, ramps above the maximum slope, edges narrower than the minimum width | manual doors |
-| Step-free (walker, pushchair) | stairs and steps | steep ramps |
+| Wheelchair | stairs, steps, edges steeper than the maximum slope, edges narrower than the minimum width | manual doors |
+| Step-free (walker, pushchair) | stairs, steps, edges steeper than the maximum slope | manual doors |
+
+The thresholds are inclusive. `max_slope_pct` excludes every edge whose `slope_pct` is above the maximum, whatever its kind, not only ramps; a slope exactly at the maximum is allowed. `min_width_m` excludes every edge whose `width_m` is below the minimum; exactly the minimum is allowed. A profile without a threshold excludes nothing on that property.
 
 Door penalties in the demo profiles (`door_penalty_s` / `manual_door_penalty_s`): default 2 / 4 s, wheelchair 2 / 15 s, step-free 2 / 8 s.
 
 ### When no accessible route exists
 
-Compute the default route and show which edges the profile blocks: *"No wheelchair-accessible route: stairs between floor 3 and 3.5"*. Highlight that spot on the map and offer a button to alert staff.
+Compute a fallback route with the request's own profile, its exclusions ignored: the same walking speed and penalties, while closed edges and active closures still apply. The result is `Blocked`, with the edges on the fallback that the profile excludes, listed in walking order. Show them: *"No wheelchair-accessible route: stairs between floor 3 and 3.5"*. Highlight that spot on the map and offer a button to alert staff. When even the fallback finds no path, the result is `Unreachable`.
 
 ## Closures and temporary obstacles
 
@@ -128,3 +134,5 @@ The router is built and tested first on a hand-made test building (phase 2). Min
 - an active closure reroutes the path; after `valid_to` it no longer does;
 - a temporary `placement` overrides the permanent one while it is active;
 - the heuristic never overestimates: a property test (`proptest`, a dev-dependency of `routing`) checks that the A\* cost equals the Dijkstra cost on generated graphs.
+
+A test of a single rule (a cost, a threshold, a skipped start node) builds a small graph in code. A building-wide case loads the test building or one of its [variants](development.md#test-data). The `proptest` regression files (`crates/routing/tests/*.proptest-regressions`) are committed, so a failing case found once is replayed on every run.

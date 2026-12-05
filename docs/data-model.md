@@ -177,10 +177,10 @@ Wheelchair accessibility is not a checkbox but a derivation: the administrator r
 | --- | --- | --- |
 | Stairs between floors | `stairs` edge, step_count > 0 | Never |
 | Small step(s) in a corridor | own short `step` edge between two nodes | No |
-| Ramp to a half floor | `ramp` edge between nodes on both levels | Yes, if the slope stays under the profile's maximum |
+| Ramp to a half floor | `ramp` edge between nodes on both levels | Yes, if the slope is at most the profile's maximum |
 | Ramp within one floor | `ramp` edge on the same level | Same |
 | Elevator | `elevator` edges between the stops of one connector | Yes, only on floors where it stops |
-| Narrow passage (also caused by a table in the aisle) | `width_m` on the edge (effective width) | No if narrower than the minimum width |
+| Narrow passage (also caused by a table in the aisle) | `width_m` on the edge (effective width) | No if narrower than the minimum width; exactly the minimum is allowed |
 | Door | `door_type`: open, automatic, manual | Yes; an automatic or manual door costs the profile's `door_penalty_s` or `manual_door_penalty_s` |
 
 **A step is its own edge, not a property of a whole corridor.** Split the corridor where the step is: node before, node after, short `step` edge in between. The rest of the corridor stays usable, and a ramp next to the step is a parallel edge.

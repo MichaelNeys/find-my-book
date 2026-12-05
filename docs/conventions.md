@@ -458,7 +458,8 @@ impl Graph {
 - `unwrap()` and `expect()` are allowed in tests; the test module allows them with `#[allow(clippy::unwrap_used)]` ([section 16](#16-tooling-and-enforcement)).
 - Tests do not depend on each other, on the order in which they run or on the network. Server tests use an in-memory SQLite database or a temporary file, never `data/`.
 - Unit tests live in a `#[cfg(test)] mod tests` at the bottom of the file; integration tests live in the crate's `tests/` folder.
-- Router tests read the buildings in [`fixtures/`](../fixtures/) directly, without a database ([development](development.md#test-data)). A new routing case gets its own small fixture.
+- Router tests run without a database. A unit test of a single rule MAY build a small snapshot or graph in the test code. A whole-building case reads the buildings in [`fixtures/`](../fixtures/) directly, or a variant of one changed in memory ([development](development.md#test-data)).
+- `proptest` regression files (`crates/routing/tests/*.proptest-regressions`) are committed.
 
 ```rust
 #[cfg(test)]
