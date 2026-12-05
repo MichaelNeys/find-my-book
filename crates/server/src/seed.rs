@@ -4,13 +4,14 @@
 //! Its objects refer to each other by key; loading it maps every key to the
 //! database ID of the new row (`docs/architecture.md`, "Snapshot format").
 
+mod content;
 mod floor_plan;
 mod graph;
 mod ids;
 mod organisation;
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use serde::Serialize;
 use sqlx::SqlitePool;
@@ -116,6 +117,7 @@ pub async fn seed_snapshot(pool: &SqlitePool, snapshot: &Snapshot) -> Result<i64
     let mut ids = Ids::new();
     floor_plan::insert_floor_plan(&mut transaction, building_id, snapshot, &mut ids).await?;
     graph::insert_graph(&mut transaction, building_id, snapshot, &mut ids).await?;
+    content::insert_content(&mut transaction, tenant_id, building_id, snapshot, &mut ids).await?;
     organisation::insert_route_profiles(&mut transaction, tenant_id, &snapshot.route_profiles)
         .await?;
 
@@ -149,12 +151,13 @@ pub async fn seed_snapshot(pool: &SqlitePool, snapshot: &Snapshot) -> Result<i64
 /// # Postconditions
 ///
 /// * As for [`seed_snapshot`]; on any error the database is unchanged.
-#[expect(
-    unused_variables,
-    reason = "the body is written by the implementer agent"
-)]
 pub async fn seed_file(pool: &SqlitePool, path: &Path) -> Result<i64, SeedError> {
-    todo!("implemented by the implementer agent")
+    let json = fs::read_to_string(path).map_err(|source| SeedError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let snapshot = Snapshot::from_json(&json)?;
+    seed_snapshot(pool, &snapshot).await
 }
 
 /// Turns the error of an insert into the error of the seed.
@@ -207,10 +210,14 @@ fn to_json<T: Serialize + ?Sized>(value: &T) -> String {
 ///
 /// The text, such as `corridor`; for a value that is not a plain enum value,
 /// its JSON, which the `CHECK` of the column then refuses.
+///
+/// # Panics
+///
+/// Never panics for the enums of `core` it is used with: a unit enum value
+/// always serializes.
 fn to_text<T: Serialize>(value: &T) -> String {
-    match serde_json::to_value(value) {
-        Ok(serde_json::Value::String(text)) => text,
-        Ok(other) => other.to_string(),
-        Err(error) => error.to_string(),
+    match serde_json::to_value(value).expect("an enum value of core always serializes") {
+        serde_json::Value::String(text) => text,
+        other => other.to_string(),
     }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO closure_edge (closure_id, edge_id) VALUES (?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "24d93d780edf0d06d5ad58adf3407cf13bd8d2d350a30e778286ae4d5efd8f20"
+}

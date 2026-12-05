@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use core_types::{Aisle, Key, Level, Node, Rack, VerticalConnector};
+use core_types::{Aisle, Edge, Item, Key, Level, Node, Rack, VerticalConnector};
 
 use super::SeedError;
 
@@ -22,6 +22,10 @@ pub(super) struct Ids<'a> {
     pub(super) connectors: IdMap<'a, VerticalConnector>,
     /// The new nodes.
     pub(super) nodes: IdMap<'a, Node>,
+    /// The new edges.
+    pub(super) edges: IdMap<'a, Edge>,
+    /// The new items.
+    pub(super) items: IdMap<'a, Item>,
 }
 
 impl Ids<'_> {
@@ -37,6 +41,8 @@ impl Ids<'_> {
             racks: IdMap::new("rack"),
             connectors: IdMap::new("vertical connector"),
             nodes: IdMap::new("node"),
+            edges: IdMap::new("edge"),
+            items: IdMap::new("item"),
         }
     }
 }

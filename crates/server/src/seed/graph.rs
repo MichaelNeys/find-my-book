@@ -27,7 +27,7 @@ use super::{SeedError, rejected, to_text};
 ///
 /// * Every vertical connector, node, edge and rack access of `snapshot` has a
 ///   row; every edge has the `length_m` of [`Snapshot::edge_length_m`].
-/// * `ids` holds the ID of every vertical connector and node.
+/// * `ids` holds the ID of every vertical connector, node and edge.
 pub(super) async fn insert_graph<'a>(
     connection: &mut SqliteConnection,
     building_id: i64,
@@ -43,7 +43,8 @@ pub(super) async fn insert_graph<'a>(
         ids.nodes.insert(&node.key, node_id)?;
     }
     for edge in &snapshot.edges {
-        insert_edge(connection, ids, snapshot, edge).await?;
+        let edge_id = insert_edge(connection, ids, snapshot, edge).await?;
+        ids.edges.insert(&edge.key, edge_id)?;
     }
     for (index, access) in snapshot.rack_accesses.iter().enumerate() {
         insert_rack_access(connection, ids, index, access).await?;
@@ -140,6 +141,10 @@ async fn insert_node(
 /// * `snapshot` - The snapshot that holds the nodes of the edge.
 /// * `edge` - The edge of the snapshot.
 ///
+/// # Returns
+///
+/// The database ID of the new edge.
+///
 /// # Errors
 ///
 /// * [`SeedError::Rejected`] naming the edge if one of its nodes does not
@@ -150,7 +155,7 @@ async fn insert_edge(
     ids: &Ids<'_>,
     snapshot: &Snapshot,
     edge: &Edge,
-) -> Result<(), SeedError> {
+) -> Result<i64, SeedError> {
     let owner = || format!("edge {:?}", edge.key);
     let from_node = ids.nodes.resolve(&edge.from_node, owner)?;
     let to_node = ids.nodes.resolve(&edge.to_node, owner)?;
@@ -165,10 +170,10 @@ async fn insert_edge(
     let kind = to_text(&edge.kind);
     let door_type = edge.door_type.as_ref().map(to_text);
     let status = to_text(&edge.status);
-    sqlx::query!(
-        "INSERT INTO edge (from_node, to_node, kind, length_m, length_override_m, width_m, \
-         step_count, slope_pct, door_type, one_way, cost_factor, status) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    sqlx::query_scalar!(
+        r#"INSERT INTO edge (from_node, to_node, kind, length_m, length_override_m, width_m,
+           step_count, slope_pct, door_type, one_way, cost_factor, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS "id!""#,
         from_node,
         to_node,
         kind,
@@ -182,10 +187,9 @@ async fn insert_edge(
         edge.cost_factor,
         status,
     )
-    .execute(connection)
+    .fetch_one(connection)
     .await
-    .map_err(|source| rejected(owner(), source))?;
-    Ok(())
+    .map_err(|source| rejected(owner(), source))
 }
 
 /// Stores one access point of a rack.

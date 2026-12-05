@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO qr_code (code, building_id, node_id, retired_at) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1434479cf638bff5cd4691ee110209d9dd053fb1f58bbd084dd955216f845df5"
+}
