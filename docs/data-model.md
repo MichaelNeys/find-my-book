@@ -133,6 +133,8 @@ The schema itself rejects data that would make a route wrong, so neither the edi
 
 Enum columns only accept their listed values, and tables are `STRICT`, so a value of the wrong type is rejected too.
 
+`Snapshot::validate` in `core` checks the same uniqueness rules and rules within one object again, for snapshots and fixtures that never touch the database ([architecture: snapshot format](architecture.md#snapshot-format)).
+
 Rules that span several rows cannot be expressed as a constraint. They are checked by the validation on publish ([routing](routing.md#validation-on-publish)), except the tenant rule for placements, which the server checks whenever it writes one, because placements change without a publish:
 
 - a placement links an item and a rack of the **same tenant**;

@@ -92,7 +92,7 @@ See [changes-and-scaling.md](changes-and-scaling.md) for the three kinds of chan
 
 ## Offline operation
 
-Offline operation does not depend on the server database. The PWA receives a **snapshot** per building (graph + floor plan as JSON, with a version number) and computes routes itself.
+Offline operation does not depend on the server database. The PWA receives a **snapshot** per building (floor plan, graph, route profiles, closures, QR codes and, for a small catalogue, the items and placements, as JSON with a version number) and computes routes itself.
 
 | What | Browser storage | Synchronisation |
 | --- | --- | --- |
@@ -102,6 +102,33 @@ Offline operation does not depend on the server database. The PWA receives a **s
 | Catalogue (large) | SQLite-WASM with FTS5 in OPFS (`opfs-sahpool`, no COOP/COEP headers needed) | Full download first, then deltas via `updated_at` |
 
 Browser storage can be evicted when space runs low or after long inactivity. The PWA must always detect an empty or stale snapshot and fetch it again.
+
+### Snapshot format
+
+The snapshot is one JSON document per building, defined by the `Snapshot` type in `core` (`crates/core/src/snapshot.rs`). The same format is used three ways: the server publishes it, the PWA routes on it offline, and the hand-made test buildings in `fixtures/` are written in it ([development: test data](development.md#test-data)).
+
+**Keys.** Objects in a snapshot refer to each other by a **key**: an opaque text that is unique per kind within one snapshot. An edge names its two nodes, an access point its rack and node, a placement its item and rack.
+
+- In a hand-made fixture, keys are readable (`"f3-k-near"`), so a test building can be written and reviewed by hand. A typo is caught when the snapshot is loaded ("edge f2-lobby-lift refers to unknown node ...") instead of silently connecting the wrong nodes.
+- In a snapshot the server builds from the database, the key is the database ID as text (`"47"`).
+- `seed` keeps track of which key became which database ID while it loads a fixture.
+- The router turns keys into its own dense numbers when it builds the graph; A\* never works with text.
+- Wherever the PWA talks to the server about an object (a route request, a QR code), it uses the same key.
+
+A key is not a code people see. A rack's code (`K01`) is a separate field: it is only unique per level and can change when an aisle is renumbered, so it cannot serve as a key. In Rust a key is a `Key<T>`, so a `Key<Rack>` cannot be passed where a `Key<Node>` is expected.
+
+**Naming.** A reference is named after its column without `_id`: `level`, `aisle`, `rack`, `node`, `connector`, `item`. `from_node` and `to_node` keep their schema names. Objects that nothing refers to have no key: walls, zones, access points and placements. A QR code is identified by its `code`, and a route profile by its `name`.
+
+**How it differs from the database.**
+
+- No database IDs: keys take their place. No `tenant_id` or `building_id` on child rows: everything in a snapshot belongs to its one building.
+- `closure_edge` is folded into the closure: `Closure.edges` lists the keys of the edges it blocks.
+- `rack.group` is a plain number (`group_id` in the database), not a key: it only links two halves of one physical unit.
+- Left out: the walking length `length_m` (it follows from the coordinates of the two nodes, [data model](data-model.md#design-rules); stairs and elevators can carry a `length_override_m`), `qr_code.printed_at`, `placement.updated_at` and `plan_revision`, which only matter on the server.
+- `items` and `placements` may be empty: a large catalogue is synced separately ([scaling](changes-and-scaling.md#scaling)).
+- Times are UTC in the same format as the database (`2026-11-29T14:00:00Z`).
+
+**Checks on load.** `Snapshot::from_json` is the only constructor that checks a snapshot. It rejects unknown fields (so a misspelt field is an error, not ignored), impossible times and ordinals that are not numbers. Then `Snapshot::validate` checks the rules of the database schema again: unique keys, references that resolve, unique ordinals, rack and aisle codes unique per level, and the rules within one object (a step has steps, a cost factor is at least 1, see [data model](data-model.md#constraints-in-the-schema)). So the router tests, which read fixtures without a database, rely on the same rules as `seed`. The fields of `Snapshot` are public, because tests change a copy to build a variant; code that builds or changes a snapshot must call `validate` before it relies on it. Rules about the graph as a whole (reachability, the rules across rows) belong to the validation on publish ([routing](routing.md#validation-on-publish)).
 
 ## Technology choices
 

@@ -11,6 +11,7 @@ publish = false
 # needs it): routing -> core; server -> core, routing; wasm -> core, routing.
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
+thiserror = "2"
 
 [profile.release]
 lto = true
