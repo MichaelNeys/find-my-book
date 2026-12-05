@@ -1,8 +1,8 @@
 //! Rules within one object of a snapshot, the same ones the database enforces.
 //!
-//! Each rule mirrors a `CHECK`, `UNIQUE` or primary key in the migration
-//! `crates/server/migrations/20261129120000_create_schema.sql`, so a fixture
-//! that passes here also loads into the database.
+//! Each rule mirrors a `CHECK`, `UNIQUE` or primary key in the migrations in
+//! `crates/server/migrations/`, so a fixture that passes here also loads into
+//! the database.
 
 use std::collections::HashSet;
 
@@ -76,14 +76,17 @@ impl Snapshot {
     fn check_graph_rows(&self) -> Result<(), SnapshotError> {
         for connector in &self.vertical_connectors {
             let owner = || format!("vertical connector {}", connector.key);
-            let has_levels = matches!(
+            let has_time_per_m = matches!(
                 connector.kind,
                 ConnectorKind::Stairs | ConnectorKind::Elevator
             );
             rule(
-                has_levels == connector.level_time_s.is_some_and(|time_s| time_s > 0.0),
+                has_time_per_m
+                    == connector
+                        .time_per_m_s
+                        .is_some_and(|time_per_m_s| time_per_m_s > 0.0),
                 owner,
-                "stairs and elevators have a time per level above 0 s, ramps none",
+                "stairs and elevators have a time per metre above 0 s, ramps none",
             )?;
             rule(
                 (connector.kind == ConnectorKind::Elevator)
@@ -162,6 +165,11 @@ impl Snapshot {
                 profile.elevator_penalty_s >= 0.0,
                 owner,
                 "an elevator penalty is at least 0 s",
+            )?;
+            rule(
+                profile.door_penalty_s >= 0.0 && profile.manual_door_penalty_s >= 0.0,
+                owner,
+                "a door penalty is at least 0 s",
             )?;
         }
         for closure in &self.closures {

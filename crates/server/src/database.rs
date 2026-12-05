@@ -587,30 +587,186 @@ mod tests {
         assert!(is_constraint_violation(&result));
     }
 
-    /// Checks that stairs need a time per level and an elevator a waiting time.
+    /// Adds a vertical connector to building 1.
+    ///
+    /// # Arguments
+    ///
+    /// * `pool` - The database.
+    /// * `kind` - The connector kind.
+    /// * `time_per_m_s` - The time per metre of height difference, if any.
+    /// * `wait_time_s` - The waiting time, if any.
+    ///
+    /// # Errors
+    ///
+    /// * [`sqlx::Error::Database`] if the schema rejects the connector.
+    async fn insert_connector(
+        pool: &SqlitePool,
+        kind: &str,
+        time_per_m_s: Option<f64>,
+        wait_time_s: Option<f64>,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "INSERT INTO vertical_connector (building_id, kind, name, time_per_m_s, wait_time_s) \
+             VALUES (1, ?, 'Connector', ?, ?)",
+        )
+        .bind(kind)
+        .bind(time_per_m_s)
+        .bind(wait_time_s)
+        .execute(pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Checks that stairs need a time per metre and an elevator a waiting time.
     #[tokio::test]
     async fn vertical_connector_rejects_missing_times() {
         let pool = memory_database().await;
         insert_building(&pool, &[0.0]).await;
-        let insert = "INSERT INTO vertical_connector \
-                      (building_id, kind, name, level_time_s, wait_time_s) \
-                      VALUES (1, ?, 'Connector', ?, ?)";
 
-        let stairs_without_time = sqlx::query(insert)
-            .bind("stairs")
-            .bind(None::<f64>)
-            .bind(None::<f64>)
-            .execute(&pool)
-            .await;
-        let elevator_without_wait = sqlx::query(insert)
-            .bind("elevator")
-            .bind(Some(8.0))
-            .bind(None::<f64>)
-            .execute(&pool)
-            .await;
+        let stairs_without_time = insert_connector(&pool, "stairs", None, None).await;
+        let elevator_without_wait = insert_connector(&pool, "elevator", Some(2.3), None).await;
 
         assert!(is_constraint_violation(&stairs_without_time));
         assert!(is_constraint_violation(&elevator_without_wait));
+    }
+
+    /// Checks that an elevator needs a time per metre, not only a waiting time.
+    #[tokio::test]
+    async fn vertical_connector_rejects_elevator_without_time_per_metre() {
+        let pool = memory_database().await;
+        insert_building(&pool, &[0.0]).await;
+
+        let result = insert_connector(&pool, "elevator", None, Some(20.0)).await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that stairs, an elevator and a ramp with the right times are stored.
+    #[tokio::test]
+    async fn vertical_connector_accepts_times_per_kind() {
+        let pool = memory_database().await;
+        insert_building(&pool, &[0.0]).await;
+
+        let stairs = insert_connector(&pool, "stairs", Some(4.3), None).await;
+        let elevator = insert_connector(&pool, "elevator", Some(2.3), Some(20.0)).await;
+        let ramp = insert_connector(&pool, "ramp", None, None).await;
+
+        assert!(stairs.is_ok(), "{stairs:?}");
+        assert!(elevator.is_ok(), "{elevator:?}");
+        assert!(ramp.is_ok(), "{ramp:?}");
+    }
+
+    /// Checks that a time per metre of 0 or below is rejected.
+    #[tokio::test]
+    async fn vertical_connector_rejects_time_per_metre_not_above_zero() {
+        let pool = memory_database().await;
+        insert_building(&pool, &[0.0]).await;
+
+        let zero = insert_connector(&pool, "stairs", Some(0.0), None).await;
+        let negative = insert_connector(&pool, "elevator", Some(-2.3), Some(20.0)).await;
+
+        assert!(is_constraint_violation(&zero));
+        assert!(is_constraint_violation(&negative));
+    }
+
+    /// Checks that a ramp with a time per metre is rejected.
+    #[tokio::test]
+    async fn vertical_connector_rejects_time_per_metre_on_ramp() {
+        let pool = memory_database().await;
+        insert_building(&pool, &[0.0]).await;
+
+        let result = insert_connector(&pool, "ramp", Some(4.3), None).await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Adds a route profile to tenant 1 with the given door penalties.
+    ///
+    /// # Arguments
+    ///
+    /// * `pool` - The database.
+    /// * `name` - The name of the profile.
+    /// * `door_penalty_s` - The penalty for an automatic door, if any.
+    /// * `manual_door_penalty_s` - The penalty for a manual door, if any.
+    ///
+    /// # Errors
+    ///
+    /// * [`sqlx::Error::Database`] if the schema rejects the profile.
+    async fn insert_route_profile(
+        pool: &SqlitePool,
+        name: &str,
+        door_penalty_s: Option<f64>,
+        manual_door_penalty_s: Option<f64>,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "INSERT INTO route_profile (tenant_id, name, allow_steps, allow_stairs, \
+             elevator_penalty_s, door_penalty_s, manual_door_penalty_s, walking_speed_m_s) \
+             VALUES (1, ?, 1, 1, 0, ?, ?, 1.3)",
+        )
+        .bind(name)
+        .bind(door_penalty_s)
+        .bind(manual_door_penalty_s)
+        .execute(pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Checks that door penalties of 0 and above are stored as given.
+    #[tokio::test]
+    async fn route_profile_accepts_door_penalties() {
+        let pool = memory_database().await;
+        insert_route_profile(&pool, "wheelchair", Some(2.0), Some(15.0))
+            .await
+            .unwrap();
+        insert_route_profile(&pool, "free", Some(0.0), Some(0.0))
+            .await
+            .unwrap();
+
+        let penalties: Vec<(String, f64, f64)> = sqlx::query_as(
+            "SELECT name, door_penalty_s, manual_door_penalty_s FROM route_profile ORDER BY name",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            penalties,
+            [
+                ("free".to_owned(), 0.0, 0.0),
+                ("wheelchair".to_owned(), 2.0, 15.0)
+            ]
+        );
+    }
+
+    /// Checks that a negative penalty for an automatic door is rejected.
+    #[tokio::test]
+    async fn route_profile_rejects_negative_door_penalty() {
+        let pool = memory_database().await;
+
+        let result = insert_route_profile(&pool, "default", Some(-2.0), Some(4.0)).await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that a negative penalty for a manual door is rejected.
+    #[tokio::test]
+    async fn route_profile_rejects_negative_manual_door_penalty() {
+        let pool = memory_database().await;
+
+        let result = insert_route_profile(&pool, "default", Some(2.0), Some(-4.0)).await;
+
+        assert!(is_constraint_violation(&result));
+    }
+
+    /// Checks that a door penalty cannot be NULL: every profile has both penalties.
+    #[tokio::test]
+    async fn route_profile_rejects_missing_door_penalty() {
+        let pool = memory_database().await;
+
+        let automatic = insert_route_profile(&pool, "default", None, Some(4.0)).await;
+        let manual = insert_route_profile(&pool, "step_free", Some(2.0), None).await;
+
+        assert!(is_constraint_violation(&automatic));
+        assert!(is_constraint_violation(&manual));
     }
 
     /// Checks that deleting a building removes its elevator and the elevator's stops.
@@ -619,8 +775,8 @@ mod tests {
         let pool = memory_database().await;
         let level_id = insert_building(&pool, &[0.0]).await;
         sqlx::query(
-            "INSERT INTO vertical_connector (id, building_id, kind, name, level_time_s, \
-             wait_time_s) VALUES (1, 1, 'elevator', 'Lift', 8, 20)",
+            "INSERT INTO vertical_connector (id, building_id, kind, name, time_per_m_s, \
+             wait_time_s) VALUES (1, 1, 'elevator', 'Lift', 2.3, 20)",
         )
         .execute(&pool)
         .await

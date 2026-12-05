@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a17f0d210c769e8e85d0a00b013f6d909bfd154da2387345a73c96dde0677af1 # shrinks to spec = CaseSpec { level_heights_m: [0.5], junctions: [(Index(0), 0.0, 0.0), (Index(0), 0.0, 0.0)], stairs: None, elevator: None, edges: [], profile: RouteProfile { name: "open", allow_steps: true, allow_stairs: true, max_slope_pct: None, min_width_m: None, elevator_penalty_s: 0.0, door_penalty_s: 0.0, manual_door_penalty_s: 0.0, walking_speed_m_s: 0.5 }, starts: [Index(0)], goals: [Index(0)] }
+cc cd76ee3ebf0e117caa6a14901f53d6179bfa2d8e0602a75551e497d3c92c63fc # shrinks to spec = CaseSpec { level_heights_m: [0.5], junctions: [(Index(0), 0.0, 0.0), (Index(0), 0.0, 0.0)], stairs: None, elevator: None, edges: [], profile: RouteProfile { name: "open", allow_steps: true, allow_stairs: true, max_slope_pct: None, min_width_m: None, elevator_penalty_s: 0.0, door_penalty_s: 0.0, manual_door_penalty_s: 0.0, walking_speed_m_s: 0.5 }, starts: [Index(0)], goals: [Index(0)] }

@@ -76,8 +76,9 @@ pub(super) async fn insert_route_profiles(
         // keeps the existing row instead of overwriting it.
         sqlx::query!(
             "INSERT INTO route_profile (tenant_id, name, allow_steps, allow_stairs, \
-             max_slope_pct, min_width_m, elevator_penalty_s, walking_speed_m_s) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+             max_slope_pct, min_width_m, elevator_penalty_s, door_penalty_s, \
+             manual_door_penalty_s, walking_speed_m_s) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (tenant_id, name) DO NOTHING",
             tenant_id,
             profile.name,
@@ -86,6 +87,8 @@ pub(super) async fn insert_route_profiles(
             profile.max_slope_pct,
             profile.min_width_m,
             profile.elevator_penalty_s,
+            profile.door_penalty_s,
+            profile.manual_door_penalty_s,
             profile.walking_speed_m_s,
         )
         .execute(&mut *connection)

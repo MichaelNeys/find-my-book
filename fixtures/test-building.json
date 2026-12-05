@@ -53,8 +53,8 @@
     {"rack": "f4-m02", "node": "f4-m-near"}
   ],
   "vertical_connectors": [
-    {"key": "main-stairs", "kind": "stairs", "name": "Main stairs", "level_time_s": 15},
-    {"key": "lift", "kind": "elevator", "name": "Lift", "level_time_s": 8, "wait_time_s": 20},
+    {"key": "main-stairs", "kind": "stairs", "name": "Main stairs", "time_per_m_s": 4.3},
+    {"key": "lift", "kind": "elevator", "name": "Lift", "time_per_m_s": 2.3, "wait_time_s": 20},
     {"key": "mezzanine-ramp", "kind": "ramp", "name": "Mezzanine ramp"}
   ],
   "nodes": [
@@ -155,9 +155,9 @@
     {"item": "snow-queen", "rack": "f2-t01", "valid_from": "2026-12-01T08:00:00Z", "valid_to": "2027-01-06T18:00:00Z"}
   ],
   "route_profiles": [
-    {"name": "default", "allow_steps": true, "allow_stairs": true, "elevator_penalty_s": 30, "walking_speed_m_s": 1.3},
-    {"name": "wheelchair", "allow_steps": false, "allow_stairs": false, "max_slope_pct": 5, "min_width_m": 0.9, "elevator_penalty_s": 0, "walking_speed_m_s": 1.0},
-    {"name": "step_free", "allow_steps": false, "allow_stairs": false, "max_slope_pct": 8, "min_width_m": 0.8, "elevator_penalty_s": 0, "walking_speed_m_s": 1.2}
+    {"name": "default", "allow_steps": true, "allow_stairs": true, "elevator_penalty_s": 30, "door_penalty_s": 2, "manual_door_penalty_s": 4, "walking_speed_m_s": 1.3},
+    {"name": "wheelchair", "allow_steps": false, "allow_stairs": false, "max_slope_pct": 5, "min_width_m": 0.9, "elevator_penalty_s": 0, "door_penalty_s": 2, "manual_door_penalty_s": 15, "walking_speed_m_s": 1.0},
+    {"name": "step_free", "allow_steps": false, "allow_stairs": false, "max_slope_pct": 8, "min_width_m": 0.8, "elevator_penalty_s": 0, "door_penalty_s": 2, "manual_door_penalty_s": 8, "walking_speed_m_s": 1.2}
   ],
   "closures": [
     {"key": "f4-works", "level": "floor-4", "edges": ["f4-m-east"], "reason": "Works on floor 4", "valid_from": "2027-01-04T07:00:00Z", "valid_to": "2027-01-15T17:00:00Z"}
