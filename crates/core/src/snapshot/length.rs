@@ -7,6 +7,7 @@ use super::Snapshot;
 use crate::edge::Edge;
 use crate::key::Key;
 use crate::node::Node;
+use crate::point::Point;
 
 impl Snapshot {
     /// Returns the walking length of an edge, computed from its two nodes.
@@ -29,7 +30,11 @@ impl Snapshot {
     pub fn edge_length_m(&self, edge: &Edge) -> Option<f64> {
         let from = self.node(&edge.from_node)?;
         let to = self.node(&edge.to_node)?;
-        Some((to.x - from.x).hypot(to.y - from.y))
+        let from = Point {
+            x: from.x,
+            y: from.y,
+        };
+        Some(from.distance_m(&Point { x: to.x, y: to.y }))
     }
 
     /// Returns the node with the given key.

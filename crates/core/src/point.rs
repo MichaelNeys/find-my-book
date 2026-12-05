@@ -15,6 +15,21 @@ pub struct Point {
     pub y: f64,
 }
 
+impl Point {
+    /// Returns the straight-line distance in the plane to another point.
+    ///
+    /// # Arguments
+    ///
+    /// * `other` - The other point, in the same building.
+    ///
+    /// # Returns
+    ///
+    /// The distance in metres; at least 0.
+    pub fn distance_m(&self, other: &Point) -> f64 {
+        (other.x - self.x).hypot(other.y - self.y)
+    }
+}
+
 /// A corner of an outline or a wall, and the shape of the segment after it.
 ///
 /// `bulge` is 0 for a straight segment; any other value makes the segment to
