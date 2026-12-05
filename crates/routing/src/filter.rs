@@ -3,9 +3,6 @@
 //! See `docs/routing.md` ("Route profiles", "Closures and temporary
 //! obstacles"). The graph is never changed; these checks run at search time.
 
-// The search that calls these functions is the next step of issue #11.
-#![expect(dead_code, reason = "called by the search, which is not written yet")]
-
 use core_types::{Edge, EdgeKind, EdgeStatus, RouteProfile};
 
 /// Returns whether an edge is closed, so no search may use it.

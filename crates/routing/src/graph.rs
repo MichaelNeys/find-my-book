@@ -1,8 +1,5 @@
 //! The walking graph the router searches, built from a snapshot.
 
-// The search that reads the graph is the next step of issue #11.
-#![expect(dead_code, reason = "read by the search, which is not written yet")]
-
 mod ride;
 
 use std::collections::HashMap;

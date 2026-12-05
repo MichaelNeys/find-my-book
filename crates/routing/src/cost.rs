@@ -4,9 +4,6 @@
 //! least the walking time of the planar length, which keeps the heuristic
 //! admissible.
 
-// The search that calls these functions is the next step of issue #11.
-#![expect(dead_code, reason = "called by the search, which is not written yet")]
-
 use core_types::{DoorType, EdgeKind, RouteProfile};
 
 use crate::graph::{Graph, GraphEdge, Ride};
