@@ -250,7 +250,7 @@ Error types end in `Error` (`SnapshotError`, `ApiError`); their variants do not 
 | API path                   | `/api/` + lowercase; resources are plural nouns, a computed result is a singular noun after its resource | `/api/buildings/{id}/snapshot`, `/api/buildings/{id}/route` |
 | PWA route                  | lowercase, short (not under `/api/`) | `/q/{code}`                               |
 | Environment variable       | `UPPER_SNAKE_CASE`, `FMX_` prefix for our own settings; standard names stay as they are | `FMX_<SETTING>` (none yet), `PORT`, `RUST_LOG`, `DATABASE_URL` |
-| Git branch                 | see [14.1](#141-branches)          | `feature/phase-2-route-profiles`            |
+| Git branch                 | see [14.1](#141-branches)          | `feature/phase-2/router-implementation`     |
 
 ---
 
@@ -546,18 +546,19 @@ Prettier ([`frontend/prettier.config.js`](../frontend/prettier.config.js)) and E
 ### 14.1 Branches
 
 - `main` is always working and is only changed through pull requests.
-- Branch names are `kebab-case` with a type prefix:
+- Branch names have the form `<type>/<context>/<short-description>`, every segment in `kebab-case`:
+  - `<type>`: one of the prefixes in the table below.
+  - `<context>`: the [roadmap](roadmap.md) phase (`phase-1`, `phase-2`, ...) when the work belongs to one; otherwise a short name for the area the work touches (`documentation`, `ci`, `frontend`, `docker`, ...); for `docs/` branches the area the documentation is about (`routing`, `data-model`, `conventions`, ...), never `documentation`, because the type already says so.
+  - `<short-description>`: a few words on what the branch does.
 
-  | Prefix      | Use                             | Example                          |
-  | ----------- | ------------------------------- | -------------------------------- |
-  | `feature/`  | New functionality               | `feature/phase-2-route-profiles` |
-  | `fix/`      | Bug fix                         | `fix/mezzanine-ordinal`          |
-  | `docs/`     | Documentation only              | `docs/conventions`               |
-  | `refactor/` | Restructuring, no new behaviour | `refactor/graph-loading`         |
-  | `test/`     | Tests only                      | `test/router-fixtures`           |
-  | `chore/`    | Build, dependencies, CI, config | `chore/upgrade-axum`             |
-
-- Use the [roadmap](roadmap.md) phase in the branch name when the work belongs to one (`phase-1`, `phase-2`).
+  | Type        | Use                             | Example                                      |
+  | ----------- | ------------------------------- | -------------------------------------------- |
+  | `feature/`  | New functionality               | `feature/phase-2/router-implementation`      |
+  | `fix/`      | Bug fix                         | `fix/phase-1/mezzanine-ordinal`              |
+  | `docs/`     | Documentation only              | `docs/routing/heuristic`                     |
+  | `refactor/` | Restructuring, no new behaviour | `refactor/routing/graph-loading`             |
+  | `test/`     | Tests only                      | `test/phase-2/router-fixtures`               |
+  | `chore/`    | Build, dependencies, CI, config | `chore/documentation/branch-name-convention` |
 
 ### 14.2 Commits
 

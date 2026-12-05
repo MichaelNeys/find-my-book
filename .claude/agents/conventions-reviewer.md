@@ -48,7 +48,7 @@ Go through every item for every changed file.
 
 **Repository:**
 
-- **Git (§14):** branch name with a type prefix, Conventional Commits (type, optional scope from the list, imperative lowercase summary of at most 72 characters, no period).
+- **Git (§14):** branch name `<type>/<context>/<short-description>` (context: roadmap phase or area), Conventional Commits (type, optional scope from the list, imperative lowercase summary of at most 72 characters, no period).
 - **Docs (§15):** new documents linked from the README, relative links, Mermaid diagrams, an ADR for a material design change.
 - **Languages (AGENTS.md):** only Rust and TypeScript/Svelte; no other languages added.
 
