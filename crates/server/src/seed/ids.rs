@@ -82,7 +82,7 @@ impl<'a, T> IdMap<'a, T> {
     ///
     /// # Errors
     ///
-    /// * [`SeedError::Rejected`] naming the object if the key was already
+    /// * [`SeedError::Unresolved`] naming the object if the key was already
     ///   recorded: two objects of the snapshot share it.
     ///
     /// # Postconditions
@@ -90,9 +90,9 @@ impl<'a, T> IdMap<'a, T> {
     /// * On success, [`IdMap::resolve`] returns `id` for `key`.
     pub(super) fn insert(&mut self, key: &'a Key<T>, id: i64) -> Result<(), SeedError> {
         if self.ids.insert(key, id).is_some() {
-            return Err(SeedError::Rejected {
+            return Err(SeedError::Unresolved {
                 owner: format!("{} {key:?}", self.kind),
-                source: sqlx::Error::InvalidArgument(format!("duplicate {} key", self.kind)),
+                reason: format!("another {} has the same key", self.kind),
             });
         }
         Ok(())
@@ -112,7 +112,7 @@ impl<'a, T> IdMap<'a, T> {
     ///
     /// # Errors
     ///
-    /// * [`SeedError::Rejected`] naming the owner if no row was stored for
+    /// * [`SeedError::Unresolved`] naming the owner if no row was stored for
     ///   `key`.
     pub(super) fn resolve(
         &self,
@@ -122,9 +122,9 @@ impl<'a, T> IdMap<'a, T> {
         self.ids
             .get(key)
             .copied()
-            .ok_or_else(|| SeedError::Rejected {
+            .ok_or_else(|| SeedError::Unresolved {
                 owner: owner(),
-                source: sqlx::Error::InvalidArgument(format!("unknown {} {key:?}", self.kind)),
+                reason: format!("refers to unknown {} {key:?}", self.kind),
             })
     }
 }

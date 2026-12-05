@@ -18,8 +18,9 @@ use super::{SeedError, rejected, to_json, to_text};
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] if the schema refuses an object or a key does not
-///   resolve, naming that object.
+/// * [`SeedError::Unresolved`] if a key does not resolve or two objects share
+///   a key, naming that object.
+/// * [`SeedError::Rejected`] if the schema refuses an object, naming it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 ///
 /// # Postconditions
@@ -101,8 +102,9 @@ async fn insert_level(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the wall as `wall <index>` if its level
-///   does not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the wall as `wall <index>` if its level
+///   does not resolve.
+/// * [`SeedError::Rejected`] naming the wall if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_wall(
     connection: &mut SqliteConnection,
@@ -138,8 +140,9 @@ async fn insert_wall(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the zone as `zone <index>` if its level
-///   does not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the zone as `zone <index>` if its level
+///   does not resolve.
+/// * [`SeedError::Rejected`] naming the zone if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_zone(
     connection: &mut SqliteConnection,
@@ -178,8 +181,8 @@ async fn insert_zone(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the aisle if its level does not resolve
-///   or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the aisle if its level does not resolve.
+/// * [`SeedError::Rejected`] naming the aisle if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_aisle(
     connection: &mut SqliteConnection,
@@ -213,8 +216,9 @@ async fn insert_aisle(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the rack if its level or aisle does not
-///   resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the rack if its level or aisle does not
+///   resolve.
+/// * [`SeedError::Rejected`] naming the rack if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_rack(
     connection: &mut SqliteConnection,

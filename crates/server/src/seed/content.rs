@@ -21,8 +21,9 @@ use super::{SeedError, rejected, to_json};
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] if the schema refuses an object or a key does not
-///   resolve, naming that object.
+/// * [`SeedError::Unresolved`] if a key does not resolve or two objects share
+///   a key, naming that object.
+/// * [`SeedError::Rejected`] if the schema refuses an object, naming it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 ///
 /// # Postconditions
@@ -100,8 +101,9 @@ async fn insert_item(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the placement as `placement <index>` if
-///   its item or rack does not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the placement as `placement <index>` if
+///   its item or rack does not resolve.
+/// * [`SeedError::Rejected`] naming the placement if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_placement(
     connection: &mut SqliteConnection,
@@ -140,8 +142,9 @@ async fn insert_placement(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the code as `QR code "<code>"` if its node
-///   does not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the code as `QR code "<code>"` if its
+///   node does not resolve.
+/// * [`SeedError::Rejected`] naming the code if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_qr_code(
     connection: &mut SqliteConnection,
@@ -178,8 +181,10 @@ async fn insert_qr_code(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the closure if its level or one of its
-///   edges does not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the closure if its level or one of its
+///   edges does not resolve.
+/// * [`SeedError::Rejected`] naming the closure if the schema refuses it or
+///   one of its `closure_edge` rows.
 /// * [`SeedError::Database`] if the database fails for another reason.
 ///
 /// # Postconditions

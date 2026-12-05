@@ -44,7 +44,18 @@ pub enum SeedError {
         /// The name of the building.
         name: String,
     },
-    /// The database refused one object of the snapshot.
+    /// One object of the snapshot cannot be stored because of its keys: a
+    /// key it refers to does not resolve, or another object has its key.
+    /// The database was not asked; the fixture is wrong.
+    #[error("{owner}: {reason}")]
+    Unresolved {
+        /// The object with the bad key, named as in [`SeedError::Rejected`].
+        owner: String,
+        /// What is wrong, such as `refers to unknown node "nowhere"`.
+        reason: String,
+    },
+    /// The database refused one object of the snapshot. The source is always
+    /// the error the database returned, never one made up by `seed`.
     #[error("the database rejected {owner}")]
     Rejected {
         /// The object that was refused: its kind and its quoted key
@@ -81,6 +92,8 @@ pub enum SeedError {
 ///
 /// * [`SeedError::BuildingExists`] if the demo tenant already has a building
 ///   with the name of `snapshot.building`.
+/// * [`SeedError::Unresolved`] if a key of the snapshot does not resolve or
+///   two objects of one kind share a key, naming the object.
 /// * [`SeedError::Rejected`] if the schema refuses an object of the snapshot,
 ///   naming that object.
 /// * [`SeedError::Database`] if the database fails for another reason.
@@ -91,7 +104,7 @@ pub enum SeedError {
 ///   ([`crate::database::connect`]).
 /// * `snapshot` does not have to be checked: this function does not call
 ///   [`Snapshot::validate`], so the schema is the last line of defence. A key
-///   that does not resolve is reported as [`SeedError::Rejected`].
+///   that does not resolve is reported as [`SeedError::Unresolved`].
 ///
 /// # Postconditions
 ///

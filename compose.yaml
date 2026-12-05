@@ -39,9 +39,6 @@ services:
     command: >
       cargo watch -w crates/wasm -w crates/routing -w crates/core
       -s "wasm-pack build crates/wasm --dev --target web --out-dir ../../frontend/src/lib/wasm"
-    environment:
-      # As for backend: the query! macros use the .sqlx/ cache, not a database.
-      SQLX_OFFLINE: "true"
     volumes:
       - .:/app
       - wasm-registry:/usr/local/cargo/registry

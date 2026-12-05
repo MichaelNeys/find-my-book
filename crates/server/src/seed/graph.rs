@@ -19,8 +19,9 @@ use super::{SeedError, rejected, to_text};
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] if the schema refuses an object or a key does not
-///   resolve, naming that object.
+/// * [`SeedError::Unresolved`] if a key does not resolve or two objects share
+///   a key, naming that object.
+/// * [`SeedError::Rejected`] if the schema refuses an object, naming it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 ///
 /// # Postconditions
@@ -102,8 +103,9 @@ async fn insert_connector(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the node if its level or connector does
-///   not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the node if its level or connector does
+///   not resolve.
+/// * [`SeedError::Rejected`] naming the node if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_node(
     connection: &mut SqliteConnection,
@@ -147,8 +149,9 @@ async fn insert_node(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the edge if one of its nodes does not
-///   resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the edge if one of its nodes does not
+///   resolve.
+/// * [`SeedError::Rejected`] naming the edge if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_edge(
     connection: &mut SqliteConnection,
@@ -163,9 +166,9 @@ async fn insert_edge(
     // `None` is still reported instead of trusting that.
     let length_m = snapshot
         .edge_length_m(edge)
-        .ok_or_else(|| SeedError::Rejected {
+        .ok_or_else(|| SeedError::Unresolved {
             owner: owner(),
-            source: sqlx::Error::InvalidArgument("edge without a length".to_owned()),
+            reason: "has no length because a node is not in the snapshot".to_owned(),
         })?;
     let kind = to_text(&edge.kind);
     let door_type = edge.door_type.as_ref().map(to_text);
@@ -204,8 +207,9 @@ async fn insert_edge(
 ///
 /// # Errors
 ///
-/// * [`SeedError::Rejected`] naming the access point as `rack access <index>`
-///   if its rack or node does not resolve or the schema refuses it.
+/// * [`SeedError::Unresolved`] naming the access point as
+///   `rack access <index>` if its rack or node does not resolve.
+/// * [`SeedError::Rejected`] naming the access point if the schema refuses it.
 /// * [`SeedError::Database`] if the database fails for another reason.
 async fn insert_rack_access(
     connection: &mut SqliteConnection,
