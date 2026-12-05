@@ -22,8 +22,6 @@ use server::database;
 
 /// Port the server listens on when `PORT` is not set.
 const DEFAULT_PORT: u16 = 8080;
-/// Database used when `DATABASE_URL` is not set.
-const DEFAULT_DATABASE_URL: &str = "sqlite:data/fmx.sqlite";
 /// Log filter used when `RUST_LOG` is not set.
 const DEFAULT_LOG_FILTER: &str = "info";
 
@@ -105,8 +103,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().with_env_filter(log_filter).init();
 
     let port = port_from(optional_env("PORT")?)?;
-    let database_url =
-        optional_env("DATABASE_URL")?.unwrap_or_else(|| DEFAULT_DATABASE_URL.to_owned());
+    let database_url = database::url_from_env().context("invalid DATABASE_URL")?;
 
     let pool = database::connect(&database_url)
         .await

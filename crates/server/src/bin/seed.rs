@@ -12,12 +12,19 @@
 #![warn(clippy::unwrap_used)]
 #![deny(unsafe_code)]
 
+use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use anyhow::Context;
+use tracing_subscriber::EnvFilter;
+
+use server::{database, seed};
+
 /// How to call the binary, shown when the arguments are wrong.
-#[expect(dead_code, reason = "used by the bodies the implementer agent writes")]
 const USAGE: &str = "usage: seed <fixture.json>";
+/// Log filter used when `RUST_LOG` is not set.
+const DEFAULT_LOG_FILTER: &str = "info";
 
 /// Determines the fixture to load from the command-line arguments.
 ///
@@ -33,19 +40,11 @@ const USAGE: &str = "usage: seed <fixture.json>";
 ///
 /// Returns an error with the message [`USAGE`] if there is no argument or
 /// more than one.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called from main, which the implementer agent writes"
-    )
-)]
-#[expect(
-    unused_variables,
-    reason = "the body is written by the implementer agent"
-)]
-fn fixture_path_from(args: impl Iterator<Item = OsString>) -> anyhow::Result<PathBuf> {
-    todo!("implemented by the implementer agent")
+fn fixture_path_from(mut args: impl Iterator<Item = OsString>) -> anyhow::Result<PathBuf> {
+    match (args.next(), args.next()) {
+        (Some(path), None) => Ok(PathBuf::from(path)),
+        _ => anyhow::bail!(USAGE),
+    }
 }
 
 /// Loads the fixture named on the command line into the database.
@@ -63,7 +62,21 @@ fn fixture_path_from(args: impl Iterator<Item = OsString>) -> anyhow::Result<Pat
 ///   is logged.
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    todo!("implemented by the implementer agent")
+    let log_filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG_FILTER));
+    tracing_subscriber::fmt().with_env_filter(log_filter).init();
+
+    let path = fixture_path_from(env::args_os().skip(1))?;
+    let database_url = database::url_from_env().context("invalid DATABASE_URL")?;
+
+    let pool = database::connect(&database_url)
+        .await
+        .with_context(|| format!("cannot open database {database_url:?}"))?;
+    let building_id = seed::seed_file(&pool, &path)
+        .await
+        .with_context(|| format!("cannot load {}", path.display()))?;
+    tracing::info!(building_id, "loaded {} into {database_url}", path.display());
+    Ok(())
 }
 
 #[cfg(test)]
