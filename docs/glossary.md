@@ -26,8 +26,8 @@ Terms as used in the documentation and the UI, and their name in the schema and 
 | Vertical connector | `vertical_connector` | Groups the nodes of one stairwell, elevator or ramp across levels |
 | Time per metre, waiting time | `time_per_m_s`, `wait_time_s` | Cost of a vertical connector: seconds to climb or ride one metre of height difference, and the average wait for an elevator, paid once per ride |
 | Route profile | `route_profile` | Rules that exclude or weight edges (default, wheelchair, step-free) |
-| Walking speed | `route_profile.walking_speed_m_s` | Speed in m/s on corridors, steps and ramps for a profile |
-| Elevator ride | — | One trip in an elevator between two of its stops, possibly passing others; the router's graph has one per pair of stops, so the wait is paid once |
+| Walking speed | `route_profile.walking_speed_m_s` | A profile's speed in m/s; gives the walking time of every edge (doors too), the minimum cost of stairs and elevator rides, and the heuristic |
+| Elevator ride | `Ride` (internal to `routing`) | One trip in an elevator between two of its stops, possibly passing others; the router's graph has one per pair of stops, so the wait is paid once |
 | Door penalty | `route_profile.door_penalty_s`, `route_profile.manual_door_penalty_s` | Extra seconds a profile adds for passing an automatic or a manual door |
 | Graph | `Graph` | The router's in-memory walking graph of one building, built once from a snapshot; holds every edge, and profiles and closures filter edges per search |
 | Graph error | `GraphError` | Why a snapshot cannot become a graph: `UnknownNode`, `UnknownLevel` or `VerticalEdgeWithoutConnector` |

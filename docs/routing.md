@@ -2,7 +2,7 @@
 
 A\* works for this, across multiple floors too, as long as the heuristic never overestimates the true cost. With a few thousand nodes even Dijkstra finishes in under a millisecond; A\* is mostly a matter of tidiness, not necessity.
 
-The router lives in the `routing` crate and runs both on the server and in the browser (WebAssembly). It takes a graph, a profile and the active closures, and returns a node sequence with directions.
+The router lives in the `routing` crate and runs both on the server and in the browser (WebAssembly). It takes a graph, a profile and the active closures, and returns a node sequence with directions. Closures come with #12 and directions with #13; what the crate offers now is in the [crate interface](#crate-interface).
 
 ## Start and destination
 
@@ -44,7 +44,7 @@ Cost in **seconds**, not metres, so walking, stairs and elevators are comparable
 
 `length_override_m` plays no part in the cost, also not in that walking-time minimum. `cost_factor` applies to corridors, steps, ramps and doors only, not to stairs or elevator rides; a door penalty is added after the factor, so it is not multiplied.
 
-**Elevator rides.** The wait and the profile's penalty are paid once per ride, not on every elevator edge between stops. The router's graph therefore has one ride between each pair of stops of the same elevator, with the height difference between those two stops; it replaces the separate elevator edges in the search. A ride is unusable when one of the elevator edges it passes is closed, under an active closure or excluded by the profile. A route still lists the underlying edges, so directions and the map show every stop passed.
+**Elevator rides.** The wait and the profile's penalty are paid once per ride, not on every elevator edge between stops. The router's graph therefore has one ride between each pair of stops of the same elevator, with the height difference between those two stops; it replaces the separate elevator edges in the search. The router assumes one chain of elevator edges per pair of stops: the elevator edges of a connector form a simple chain between consecutive stops, and a ride follows that chain. A ride is unusable when one of the elevator edges it passes is closed, under an active closure, excluded by the profile or one-way in the wrong direction. A route still lists the underlying edges, so directions and the map show every stop passed.
 
 ## Heuristic across floors
 
