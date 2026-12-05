@@ -4,14 +4,20 @@
 //! Its objects refer to each other by key; loading it maps every key to the
 //! database ID of the new row (`docs/architecture.md`, "Snapshot format").
 
+mod floor_plan;
+mod graph;
+mod ids;
 mod organisation;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use sqlx::SqlitePool;
 
 use core_types::{Snapshot, SnapshotError};
+
+use self::ids::Ids;
 
 /// Name of the tenant that owns every seeded building.
 pub const DEMO_TENANT_NAME: &str = "Demo library";
@@ -107,6 +113,9 @@ pub async fn seed_snapshot(pool: &SqlitePool, snapshot: &Snapshot) -> Result<i64
     let tenant_id = organisation::find_or_create_demo_tenant(&mut transaction).await?;
     let building_id =
         organisation::insert_building(&mut transaction, tenant_id, &snapshot.building).await?;
+    let mut ids = Ids::new();
+    floor_plan::insert_floor_plan(&mut transaction, building_id, snapshot, &mut ids).await?;
+    graph::insert_graph(&mut transaction, building_id, snapshot, &mut ids).await?;
     organisation::insert_route_profiles(&mut transaction, tenant_id, &snapshot.route_profiles)
         .await?;
 
@@ -164,5 +173,44 @@ fn rejected(owner: String, source: sqlx::Error) -> SeedError {
     match source {
         sqlx::Error::Database(_) => SeedError::Rejected { owner, source },
         other => SeedError::Database(other),
+    }
+}
+
+/// Writes a value as JSON text, for a JSON column such as `level.outline`.
+///
+/// # Arguments
+///
+/// * `value` - The value, such as the points of an outline.
+///
+/// # Returns
+///
+/// The JSON text.
+///
+/// # Panics
+///
+/// Never panics for the snapshot types it is used with: points, vertices and
+/// maps of JSON values always serialize.
+fn to_json<T: Serialize + ?Sized>(value: &T) -> String {
+    serde_json::to_string(value).expect("snapshot values always serialize to JSON")
+}
+
+/// Returns the text of an enum value, for an enum column such as `edge.kind`.
+///
+/// The `snake_case` values of the schema are the serde names of the enums of
+/// `core`, so they are taken from there instead of being listed twice.
+///
+/// # Arguments
+///
+/// * `value` - A value of an enum of `core`, such as `EdgeKind::Corridor`.
+///
+/// # Returns
+///
+/// The text, such as `corridor`; for a value that is not a plain enum value,
+/// its JSON, which the `CHECK` of the column then refuses.
+fn to_text<T: Serialize>(value: &T) -> String {
+    match serde_json::to_value(value) {
+        Ok(serde_json::Value::String(text)) => text,
+        Ok(other) => other.to_string(),
+        Err(error) => error.to_string(),
     }
 }

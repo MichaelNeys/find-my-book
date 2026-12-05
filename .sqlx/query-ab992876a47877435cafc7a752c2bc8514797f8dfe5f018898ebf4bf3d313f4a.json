@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO zone (level_id, kind, polygon, name) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "ab992876a47877435cafc7a752c2bc8514797f8dfe5f018898ebf4bf3d313f4a"
+}

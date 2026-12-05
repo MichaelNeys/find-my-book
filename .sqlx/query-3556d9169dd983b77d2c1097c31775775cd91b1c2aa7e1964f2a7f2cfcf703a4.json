@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO wall (level_id, path, thickness_m, kind) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "3556d9169dd983b77d2c1097c31775775cd91b1c2aa7e1964f2a7f2cfcf703a4"
+}
