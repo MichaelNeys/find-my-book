@@ -36,17 +36,17 @@ The containers run as a non-root user, so files they write into the bind mount (
 
 | Variable | Used by | Default | Meaning |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | server, `seed`, `sqlx-cli`, `sqlx` compile-time checks | `sqlite:data/fmx.sqlite` | The SQLite database |
+| `DATABASE_URL` | server, `seed`, `sqlx-cli`, `cargo sqlx prepare` | `sqlite:data/fmx.sqlite` | The SQLite database; `cargo sqlx prepare` points it at a scratch database ([common commands](#common-commands)) |
 | `PORT` | server | `8080` | Port the API listens on |
 | `RUST_LOG` | server | `info` | Log filter, e.g. `info,server=debug` |
-| `SQLX_OFFLINE` | CI | — | `true`: check queries against `.sqlx/` instead of a database |
+| `SQLX_OFFLINE` | `backend` and `wasm` in compose, CI | `true` | Check the `query!` macros against the committed `.sqlx/` cache, so a build never needs a database |
 | `API_URL` | frontend dev server | `http://localhost:8080` | Where Vite proxies `/api` to |
 
 Our own settings get the `FMX_` prefix ([conventions](conventions.md#33-names-outside-the-code)); there are none yet.
 
 ## Database and migrations
 
-- The migrations live in [`crates/server/migrations/`](../crates/server/migrations/) and are compiled into the binary with `sqlx::migrate!`. **The server runs the missing ones on every start**, so a fresh checkout or an emptied `data/` needs no extra step. `seed` will do the same.
+- The migrations live in [`crates/server/migrations/`](../crates/server/migrations/) and are compiled into the binary with `sqlx::migrate!`. **The server runs the missing ones on every start**, so a fresh checkout or an emptied `data/` needs no extra step. `seed` does the same.
 - The migrations only create the schema; a fresh database has no tenants. The demo tenant and its route profiles come from `seed`, so a production database never contains demo data.
 - Migrations are **forward-only**: a mistake is fixed with a new migration, or during development by deleting `data/fmx.sqlite`.
 - Never change a migration that is already on `main`. `sqlx` stores a checksum of every migration it ran and refuses to start when one has changed.
@@ -76,9 +76,13 @@ docker compose run --rm wasm wasm-pack build crates/wasm --target web --out-dir 
 # add a new migration (the server runs it on the next start)
 docker compose run --rm backend sqlx migrate add --source crates/server/migrations <description>
 
-# refresh the query cache for CI after changing a query or migration
-# (only once the code uses the query! macros)
-docker compose run --rm backend cargo sqlx prepare --workspace
+# after changing a query or a migration: refresh the query cache .sqlx/
+# 1. a scratch database with every migration, in the backend-target volume (not in the repo)
+docker compose run --rm -e DATABASE_URL=sqlite:/target/sqlx-check.sqlite \
+    backend sqlx database setup --source crates/server/migrations
+# 2. regenerate .sqlx/ against it (SQLX_OFFLINE=false overrides the compose default)
+docker compose run --rm -e SQLX_OFFLINE=false -e DATABASE_URL=sqlite:/target/sqlx-check.sqlite \
+    backend cargo sqlx prepare --workspace
 
 # start with an empty database
 rm data/fmx.sqlite*
@@ -104,6 +108,29 @@ docker compose run --rm frontend npm install <package>
 docker compose down -v
 ```
 
+Notes on the query cache:
+
+- After a new migration, bring the scratch database up to date with `sqlx migrate run --source crates/server/migrations` and the same `DATABASE_URL`, or delete `/target/sqlx-check.sqlite*` and set it up again.
+- Commit `.sqlx/` including deleted files (`git add -A .sqlx`): a query that no longer exists leaves a stale file behind.
+- `cargo sqlx prepare --workspace --check` verifies the cache without writing it.
+
+### Loading a fixture with `seed`
+
+`seed` opens `DATABASE_URL` (default `sqlite:data/fmx.sqlite`, as for the server) and runs the missing migrations. Then:
+
+1. It creates the demo tenant "Demo library" if it does not exist yet.
+2. It creates the fixture's route profiles for that tenant. A profile with the same name that the tenant already has is kept, not overwritten.
+3. It loads the building in **one transaction**. An invalid fixture or a row the schema refuses leaves no data behind, and the error names the bad object (for example `edge "stairs-2-3"`).
+
+It writes the walking length `length_m` of every edge ([data model](data-model.md#design-rules)). It writes no `plan_revision` row; the building keeps the fixture's `plan_version`.
+
+**Running it twice refuses.** When the demo tenant already has a building with the fixture's name, `seed` stops with exit code 1 (`building "Test library" already exists in the demo tenant`) and changes nothing. To reload a fixture, start with an empty database:
+
+```sh
+rm data/fmx.sqlite*
+docker compose run --rm backend cargo run --bin seed -- fixtures/test-building.json
+```
+
 ## Test data
 
 The admin forms only arrive in phase 7, but test data is needed from phase 1 on. It comes from **fixtures**: test buildings stored as JSON in the same format as the [offline snapshot](architecture.md#offline-operation).
@@ -113,7 +140,7 @@ The admin forms only arrive in phase 7, but test data is needed from phase 1 on.
 | `fixtures/test-building.json` | Small hand-made building: floors 2 (entrance), 3 and 4, a 3.5 mezzanine, stairs, an elevator, a ramp, a step in a corridor with a display case behind it, a few aisles, a head rack and a table, plus a handful of books | Router unit tests, seeding the development database, demo |
 | `fixtures/*.json` (further) | Small buildings for one specific case each (e.g. mezzanine reachable only by stairs) | Targeted router tests |
 | `generate` binary | Large building and catalogue, generated from parameters | Scale tests, the warehouse demo (phase 8) |
-| `seed` binary | The demo tenant and its default route profiles, together with the test building | The development database |
+| `seed` binary | Loads a fixture: the demo tenant, the fixture's route profiles and its building ([loading a fixture](#loading-a-fixture-with-seed)) | The development database |
 
 Why JSON fixtures instead of hand-written `.sql` files:
 
@@ -169,6 +196,6 @@ GitHub Actions ([`.github/workflows/main.yml`](../.github/workflows/main.yml)) r
 
 Notes:
 
-- `sqlx` checks queries against the schema at compile time, but CI has no database. Once the first `query!` macro exists, run `cargo sqlx prepare` locally after changing a query or migration and commit the `.sqlx/` directory; CI builds with `SQLX_OFFLINE=true`. Until then the code uses only `sqlx::query`, which needs no cache.
+- `sqlx` checks the `query!` macros against the schema at compile time, but CI has no database. The committed `.sqlx/` cache takes its place: CI and the compose services build with `SQLX_OFFLINE=true`. After changing a query or a migration, refresh the cache with `cargo sqlx prepare` ([common commands](#common-commands)).
 - Once the frontend imports the WebAssembly package, the `frontend` job must build it first (or take it over as an artifact from the `rust` job).
 - CI must pass before a pull request is merged into `main`.

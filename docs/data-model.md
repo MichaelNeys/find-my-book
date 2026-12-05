@@ -97,7 +97,7 @@ The middle layer is also **coarse navigation**: without the graph you already kn
 ## Design rules
 
 - **Units in metres, one origin per building.** All levels of a building share the same (x, y) system, so the elevator shaft has the same coordinates on floors 2 and 3. This makes the A\* heuristic usable across floors.
-- **`length_m` is computed, not typed in.** The length follows from the coordinates of both nodes. Only stairs and elevators get a `length_override_m` or fixed cost.
+- **`length_m` is computed, not typed in.** `Snapshot::edge_length_m` in `core` computes it as the straight-line distance in the plane (x, y) between both nodes, and `seed` writes it. Level elevation and `length_override_m` play no part: the cost of stairs and elevators comes from their connector, and the slope of a ramp is rise over run. This planar length is provisional: it holds until phase 2 decides whether a cross-level ramp includes the height difference ([roadmap: open questions](roadmap.md#open-questions)). Only stairs and elevators get a `length_override_m` or fixed cost.
 - **One database for all tenants.** Every table belongs to a tenant, directly (`tenant_id`) or through its building; every query is scoped to one tenant ([ADR 0007](adr/0007-one-database-for-all-tenants.md)).
 - **Generic names in the schema, domain terms in the UI.** `rack`/`item` also cover a warehouse shelving unit or a museum display case. A tenant picks its own labels.
 

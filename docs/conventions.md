@@ -211,7 +211,7 @@ pub struct Edge {
 | Lifetime                     | short lowercase                             | `'a`, `'graph`                         |
 | Macro                        | `snake_case!`                               | `node_ids!`                            |
 | Feature flag                 | `kebab-case`                                | (none yet)                             |
-| Binary                       | `kebab-case`                                | `server`; planned: `seed`, `generate`  |
+| Binary                       | `kebab-case`                                | `server`, `seed`; planned: `generate`  |
 | Unused variable              | leading `_`                                 | `_guard`                               |
 | Test module                  | `tests`                                     | `#[cfg(test)] mod tests`               |
 | Test function                | `<unit>_<behaviour>`                        | `find_route_avoids_stairs_for_wheelchair` |
@@ -401,7 +401,7 @@ impl Graph {
 
 - Functions that can fail return `Result<T, E>`. Use the `?` operator to pass errors up.
 - Each module or crate defines its own error enum (`SnapshotError`, `ApiError`) that implements `std::error::Error` and `Display`, using the `thiserror` crate.
-- In binaries (`server`, and the planned `seed` and `generate`), errors at the top level MAY be collected with `anyhow`; library crates (`core`, `routing`) and module APIs MUST use concrete error types.
+- In binaries (`server`, `seed`, and the planned `generate`), errors at the top level MAY be collected with `anyhow`; library crates (`core`, `routing`) and module APIs MUST use concrete error types.
 - **The server turns errors into HTTP responses.** It has one error type that implements Axum's `IntoResponse` and maps each case to a status code (`404` for an unknown building, `422` for an invalid plan, `500` for a database failure). Internal details (SQL errors, file paths) are logged, never sent to the client.
 - **In `wasm`,** errors cross the boundary as a `JsError` with a readable message; the PWA shows a message key, not the raw text.
 - Handle errors at the level where you can do something useful with them. Do not discard a `Result` with `let _ =` or `.ok()` only to ignore it.
@@ -489,7 +489,7 @@ The route profile comes from the fixture, like the rest of the building, so test
 ## 12. Files and folders
 
 - One main type per file, named after the file (`route_profile.rs` → `RouteProfile`, `snapshot.rs` → `Snapshot`). Small helper types that only serve that type MAY live in the same file.
-- The workspace has four crates in [`crates/`](../crates/): `core`, `routing`, `server` (with the binary `server`, and later `seed` and `generate`) and `wasm`. They are members of one Cargo workspace at the repository root, with one `Cargo.lock`. Shared dependency versions go in `[workspace.dependencies]`.
+- The workspace has four crates in [`crates/`](../crates/): `core`, `routing`, `server` (a library target `server` with the modules `database` and `seed`, the binaries `server` and `seed`, and later `generate`) and `wasm`. They are members of one Cargo workspace at the repository root, with one `Cargo.lock`. Shared dependency versions go in `[workspace.dependencies]`.
 - `cargo` commands are run at the repository root, inside the development container (`docker compose run --rm backend cargo ...`, see [development](development.md#common-commands)).
 - SQL migrations live in `crates/server/migrations/`; the `.sqlx/` query cache is committed ([development](development.md#continuous-integration)).
 - Folders are named in `snake_case` (Rust modules) or `kebab-case` (crates, docs, fixtures, frontend routes).
