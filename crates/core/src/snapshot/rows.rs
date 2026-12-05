@@ -1,8 +1,8 @@
 //! Rules within one object of a snapshot, the same ones the database enforces.
 //!
-//! Each rule mirrors a `CHECK`, `UNIQUE` or primary key in the migration
-//! `crates/server/migrations/20261129120000_create_schema.sql`, so a fixture
-//! that passes here also loads into the database.
+//! Each rule mirrors a `CHECK`, `UNIQUE` or primary key in the migrations in
+//! `crates/server/migrations/`, so a fixture that passes here also loads into
+//! the database.
 
 use std::collections::HashSet;
 
@@ -162,6 +162,11 @@ impl Snapshot {
                 profile.elevator_penalty_s >= 0.0,
                 owner,
                 "an elevator penalty is at least 0 s",
+            )?;
+            rule(
+                profile.door_penalty_s >= 0.0 && profile.manual_door_penalty_s >= 0.0,
+                owner,
+                "a door penalty is at least 0 s",
             )?;
         }
         for closure in &self.closures {
