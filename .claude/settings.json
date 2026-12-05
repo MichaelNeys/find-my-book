@@ -1,5 +1,27 @@
 {
   "enabledPlugins": {
     "ponytail@ponytail": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'AGENTS.md: when this session contributes something substantial, add a row to the current phase in docs/ai-usage.md before the session ends. Subagents do not log.'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); printf '%s' \"$input\" | grep -Eq '\"stop_hook_active\" *: *true' && exit 0; cd \"$CLAUDE_PROJECT_DIR\" || exit 0; changes=$(git status --porcelain); [ -z \"$changes\" ] && exit 0; printf '%s\\n' \"$changes\" | grep -q 'docs/ai-usage.md' && exit 0; echo 'Files were changed but docs/ai-usage.md was not. Add a row for this work to the current phase in docs/ai-usage.md (AGENTS.md, AI log), or say why it needs none, before you finish.' >&2; exit 2"
+          }
+        ]
+      }
+    ]
   }
 }
