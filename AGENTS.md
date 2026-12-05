@@ -39,7 +39,8 @@ Run the checks that cover the files you changed before you report the work as do
 ## Git
 
 - Work on a branch, never directly on `main` (see [conventions, section 14](docs/conventions.md#14-git)).
-- Do not commit unless the user asks, and **never push**: the author commits and pushes ([AI usage](docs/ai-usage.md#how-ai-is-used)).
+- Do not commit unless the user asks ([AI usage](docs/ai-usage.md#how-ai-is-used)).
+- **Push only to open a pull request the user asked for**, and only the current feature branch: never push to `main`, never force-push. In every other case the author pushes.
 - Commit messages follow Conventional Commits.
 
 ## AI log
